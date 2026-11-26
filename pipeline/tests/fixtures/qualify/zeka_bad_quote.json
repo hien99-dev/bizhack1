@@ -1,0 +1,6 @@
+{"evidence": [
+  {"source_url": "https://igraonica-zeka.rs/", "quote_orig": "Organizujemo i letovanja za decu na moru svakog avgusta.", "quote_en": "We also organise seaside holidays for children every August.", "event_date": null},
+  {"source_url": "https://igraonica-zeka.rs/", "quote_orig": "Organizujemo dečje rođendane uz animatore, maskote i tortu po izboru.", "quote_en": "We organise children's birthday parties with animators.", "event_date": null}
+ ],
+ "audience": ["children"], "event_types": ["birthday_party", "camp"], "last_event_date": null,
+ "rationale": "Birthday parties and seaside camps for children.", "verdict": "yes", "confidence": 0.9}

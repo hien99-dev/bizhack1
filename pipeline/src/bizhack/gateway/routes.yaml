@@ -1,0 +1,201 @@
+# Seed provider/model routes (PLAN.md "Provider gateway" + "LLM routes").
+# Code refers to capability + purpose (task names), never to model ids.
+# Order = rank. Prices are USD per 1M tokens (LLM) or per 1k units and feed estimate().
+# `bizhack db seed-routes` upserts these into provider_route / model_route (llm -> model_route);
+# bizhack.db.routes.load_route_overrides() reads them back for RouteTable.with_overrides(), so the
+# console's enable/rank toggles are a data change. `enabled: false` marks entries whose adapter (or
+# per-actor input mapping) is not built yet; `note` is shown in the console.
+
+x-glm-provider: &glm_provider
+  only: [novita, parasail, baseten, tenstorrent]   # no China hosts
+  quantizations: [fp8, bf16]
+  require_parameters: true                          # endpoint must support structured outputs
+  data_collection: deny
+  zdr: true
+
+x-pinned-provider: &pinned_provider
+  require_parameters: true
+  data_collection: deny
+
+routes:
+  llm:
+    qualify:
+      - adapter: openrouter
+        params:
+          model: z-ai/glm-5.3-flash
+          price_in: 0.12
+          price_out: 0.38
+          max_tokens: 3000               # reasoning tokens count against max_tokens
+          reasoning: {effort: low}       # live API 2026-11-26: "Reasoning is mandatory for this endpoint"
+          provider: *glm_provider
+      - adapter: openrouter            # schema-failure fallback (Google BYOK on the OpenRouter account)
+        params:
+          model: google/gemini-3.1-flash-lite
+          price_in: 0.25
+          price_out: 1.50
+          max_tokens: 1200
+          reasoning: {enabled: false}
+          provider: *pinned_provider
+
+    qualify_escalate:                  # Phase-0 eval picks the winner; rank may be swapped
+      - adapter: openrouter
+        params:
+          model: google/gemini-3.6-flash
+          price_in: 0.75               # doubles to 1.50/7.50 on 2027-01-01
+          price_out: 3.75
+          max_tokens: 4000
+          reasoning: {effort: low}
+          provider: *pinned_provider
+      - adapter: openrouter
+        params:
+          model: anthropic/claude-haiku-5.5
+          price_in: 0.10
+          price_out: 0.50
+          max_tokens: 6000
+          reasoning: {effort: high}
+          provider: *pinned_provider
+
+    extract_people:                    # NOTE: plan wants EU-only endpoints for name-bearing calls (Vertex EU adapter, later)
+      - adapter: openrouter
+        params:
+          model: google/gemini-3.1-flash-lite
+          price_in: 0.25
+          price_out: 1.50
+          max_tokens: 2000
+          reasoning: {enabled: false}
+          provider: *pinned_provider
+
+    compile:                           # frontier model; set COMPILE_MODEL to pin the real id (placeholder below)
+      - adapter: openrouter
+        params:
+          model: "${COMPILE_MODEL:-anthropic/claude-opus-5.5}"
+          price_in: 5.0                # placeholder prices for budgeting only
+          price_out: 25.0
+          max_tokens: 16000
+          reasoning: {effort: high}
+          provider: *pinned_provider
+
+    vision:                            # posters / flyers in posts; images downscaled to <=384px by the caller
+      - adapter: openrouter
+        params:
+          model: google/gemini-3.1-flash-lite
+          price_in: 0.25
+          price_out: 1.50
+          max_tokens: 800
+          reasoning: {enabled: false}
+          provider: *pinned_provider
+
+    draft_email:                       # v3: drafts only (a human sends); org's language and script
+      - adapter: openrouter
+        params:
+          model: google/gemini-3.6-flash
+          price_in: 0.75
+          price_out: 3.75
+          max_tokens: 2000
+          reasoning: {effort: low}
+          provider: *pinned_provider
+        note: escalation-tier model; drafts are never sent automatically
+
+  discovery:                           # S1 live Google Maps; one run per area x ICP (bizhack.discovery)
+    maps:
+      - adapter: kaix_maps                # kaix/google-maps-places-scraper, pay per place, contacts free
+        params:
+          actor_id: kaix~google-maps-places-scraper
+          price_per_place: 0.00008        # FREE/BRONZE tier (SILVER+ 0.00006)
+          compute_per_place: 0.0001       # platform usage is paid by the user (estimate)
+          price_per_run: 0.002            # actor start + fixed compute (estimate)
+          cap_factor: 1.5                 # maxTotalChargeUsd = estimate x 1.5 unless the request sets it
+          memory_mb: 1024
+          timeout_s: 1800
+        note: primary; one run per city/municipality with country-pack search terms
+      - adapter: dataforseo_maps_serp
+        enabled: false
+        params:
+          price_per_1k: 0.60            # Standard queue, per search
+        note: adapter not built yet (non-Apify live Maps SERP)
+      - adapter: dataforseo_listings
+        enabled: false
+        params:
+          price_per_1k: 0.50
+        note: adapter not built yet; ~180-day-old Balkan data, sizing/counts only
+      - adapter: apify_actor
+        enabled: false
+        params:
+          actor_id: alfalfa~google-maps-scraper
+          price_per_item: 0.0004
+          est_items: 300
+          max_items: 1000
+          max_total_charge_usd: 0.50
+        note: hot standby; per-actor input mapping not built yet
+      - adapter: apify_actor
+        enabled: false
+        params:
+          actor_id: scraperlink~google-maps-scraper
+          price_per_item: 0.0009        # ~$0.8-0.9 per 1k useful places on Starter
+          est_items: 300
+          max_items: 1000
+          max_total_charge_usd: 0.50
+        note: tertiary fallback (no category filter); input mapping not built yet
+      - adapter: apify_actor
+        enabled: false
+        params:
+          actor_id: compass~crawler-google-places
+          price_per_item: 0.004
+          est_items: 300
+          max_items: 1000
+          max_total_charge_usd: 1.50
+        note: break-glass only (expensive); input mapping not built yet
+      - adapter: gosom
+        enabled: false
+        params:
+          price_per_1k: 0.0
+        note: self-hosted google-maps-scraper fast mode, dormant (revive only per PLAN.md S1)
+    sizing:                            # universe size estimate only, never a lead source
+      - adapter: dataforseo_listings
+        enabled: false
+        params:
+          price_per_1k: 0.50
+        note: adapter not built yet; counts only
+
+  serp:
+    default:
+      - adapter: apify_scraperlink_serp   # $0.50/1k SERP pages on Apify credit; limit=10
+        params:
+          actor_id: scraperlink~google-search-results-serp-scraper
+          price_per_1k: 0.50
+          max_total_charge_usd: 0.02
+      - adapter: serper                   # 2.5k free queries; real-time fallback only
+        params:
+          price_per_1k: 1.00
+
+  email_verify:                        # S10; publish-only free-mail never reaches here (email.FreemailPolicy)
+    default:
+      - adapter: reoon                    # pay-as-you-go ~$1/1k checks, catch-all flagged per address
+        params:
+          price_per_1k: 1.00
+
+  linkedin:                            # purpose = campaign.linkedin_mode
+    xray:
+      - adapter: linkedin_xray            # SERP-based (site:linkedin.com/in); implemented by the people module
+        params:
+          serp_purpose: linkedin_xray
+    apify:
+      - adapter: apify_actor              # cookie-less; off unless the campaign selects linkedin_mode=apify
+        params:
+          actor_id: harvestapi~linkedin-profile-search-by-name
+          price_per_run: 0.004            # per search
+          price_per_item: 0.002           # per profile
+          est_items: 3
+          max_items: 5
+          max_total_charge_usd: 0.05
+
+  social_profile:                      # S8-lite (bizhack.social)
+    instagram:
+      - adapter: apify_instagram_profile  # apify/instagram-profile-scraper, profile + ~12 latest posts
+        params:
+          actor_id: apify~instagram-profile-scraper
+          price_per_profile: 0.0026       # FREE tier (Starter 0.0023); not-found profiles are free
+          min_charge_usd: 0.0026          # the actor's minimal maxTotalChargeUsd
+          cap_factor: 1.5
+          memory_mb: 1024
+          timeout_s: 900

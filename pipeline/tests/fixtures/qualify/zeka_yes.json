@@ -1,0 +1,11 @@
+{"evidence": [
+  {"source_url": "https://igraonica-zeka.rs/radionice", "quote_orig": "Сваке суботе од 11 часова у Играоници Зека одржавамо креативне радионице за децу узраста од 4 до 9 година.", "quote_en": "Every Saturday at 11 the Zeka play centre runs creative workshops for children aged 4 to 9.", "event_date": null},
+  {"source_url": "https://igraonica-zeka.rs/radionice", "quote_orig": "2026-11-28: Радионица прављења слајма", "quote_en": "28 Nov 2026: slime-making workshop", "event_date": "2026-11-28"},
+  {"source_url": "https://igraonica-zeka.rs/", "quote_orig": "Organizujemo dečje rođendane uz animatore, maskote i tortu po izboru.", "quote_en": "We organise children's birthday parties with animators, mascots and a cake of your choice.", "event_date": null}
+ ],
+ "audience": ["Children", "families"],
+ "event_types": ["workshop", "birthday_party", "show", "camp"],
+ "last_event_date": "2026-12-27",
+ "rationale": "A play centre running weekly kids' workshops, children's birthday parties and a New Year show.",
+ "verdict": "yes",
+ "confidence": 0.94}

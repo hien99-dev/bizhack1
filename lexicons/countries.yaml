@@ -1,0 +1,1491 @@
+# Country packs: one entry per selectable country (all 11 Balkan markets).
+# Loaded by bizhack.countries (load_country_packs / get_pack); the web app may read it directly.
+#
+# Sources: docs/research/02-balkans-findings.txt + 02-balkans-recommendations.txt (RS, HR, BA, ME, MK,
+# SI, AL, XK), docs/research/03-architecture-synthesis.txt (channel order per ICP class), and
+# docs/research/04-bg-gr-ro-country-packs.md (BG, GR, RO; the native-review VERIFICATION sections win
+# over the research text). Measurements are from 2026-11-25 unless noted.
+#
+# Fields
+# - code: ISO 3166-1 alpha-2 (XK = Kosovo, user-assigned). name: en + native (+ other native scripts).
+# - languages: ISO 639-1 where one exists (Montenegrin 'cnr' is ISO 639-3); main language first, then
+#   minority / regional languages that matter for discovery and lexicons.
+# - scripts: ISO 15924 (Cyrl, Latn, Grek); main script first.
+# - phone_region: libphonenumber region (normalise.phone.TARGET_REGIONS).
+# - lexicon_groups: default condition groups for the country; must equal country_groups[code] in
+#   lexicons/conditions/kids_family_events.yaml (a test enforces it).
+# - date_languages: languages normalise.dates.parse_dates must read for this country.
+# - persona_pack: key into lexicons/personas.yaml countries.
+# - freemail_extra: country free-mail / consumer-ISP domains (on top of the global webmail list in
+#   bizhack.email.lexicons, which must also list them). Never learn e-mail patterns from them.
+# - shared_institutional_domains: shared school / government domains: one host per org (site_key keeps
+#   the full host), never an org's "own domain", never pattern-learned, never free-mail. Each must be in
+#   normalise.web.SHARED_HOSTS and in email.institutional (same country); check_country_packs() checks.
+# - id_schemes: org_identifier.scheme values (golden merge keys) used for this country.
+# - registry_sources: kind = bulk (full dump / list pages) | per_entity_api (API, one entity per call)
+#   | headless (web UI needing a browser: APEX, captcha, JS challenge) | open_data (open-data portal
+#   dataset). gives_persons = named representatives / heads are in the source. icps = ICP keys seeded.
+# - event_portals: reverse-discovery portals; exposes = which party the listing names.
+# - channel_priority: evidence channel order per ICP class (public / ngo_club / private / mixed) with
+#   per-ICP overrides; linkedin = how useful LinkedIn X-ray is; reach_millions = DataReportal 2026 ad
+#   reach (LinkedIn = members).
+# - egress_hint: where fetchers should run from, and which hosts block, need a browser or need TLS care.
+# - maps_search_terms: Google Maps / SERP query terms per ICP key (lexicons/icp_nace.yaml) and language
+#   tag (BCP 47 'lang' or 'lang-Script'); every ICP has terms in the country's main language.
+# - areas: S1 discovery areas (cities / municipalities), roughly largest first. key = stable snake_case
+#   id; native = main language + main script; latn = Latin form (normalise.to_latin: ELOT 743 for
+#   GR, Streamlined 2009 for BG); en = English name; alt = other scripts / minority-language names.
+# - legal_note: parked legal notes (PLAN.md: noted, not engineered).
+version: 1
+description: Country packs for all 11 Balkan markets (RS, HR, BA, ME, MK, SI, AL, XK, BG, GR, RO)
+
+countries:
+  RS:
+    code: RS
+    name: {en: Serbia, native: Србија, native_alt: [Srbija]}
+    languages: [sr, hu, bs]
+    scripts: [Cyrl, Latn]
+    phone_region: RS
+    lexicon_groups: [sr_latn, sr_cyrl, ijekavian_cyrl, hr, bs_cnr, ascii_variants, hu, intl]
+    date_languages: [sr, hu, en]
+    persona_pack: RS
+    freemail_extra: [eunet.rs, sbb.rs, open.telekom.rs, mts.rs, ptt.rs, beotel.net, orion.rs, verat.net,
+      yubc.net, neobee.net, sezampro.rs, nadlanu.com, hotmail.rs]
+    shared_institutional_domains: []
+    id_schemes:
+      - {scheme: RS_MB, label: matični broj (8 digits)}
+      - {scheme: RS_PIB, label: PIB tax number (9 digits)}
+    registry_sources:
+      - key: apr_open_data
+        name: APR Open Data API (companies, NGOs, financial statements)
+        kind: open_data
+        url: https://openapi.apr.gov.rs/api/opendata/ngo
+        gives_persons: false
+        licence: Serbian Open Data Licence (sodl)
+        refresh: monthly
+        icps: [ngo_association, sports_club, play_centre, hotel, restaurant, kindergarten, shopping_mall]
+        notes: >-
+          /companies (status, legal form, activity code), /ngo (areas of activity, free text: a free
+          prefilter), /companies/financial-statements (employees, revenue). No representative names.
+          Incomplete TLS chain: ship the intermediate CA bundle, never verify=False.
+      - key: apr_web_search
+        name: APR unified entity search
+        kind: headless
+        url: https://pretraga2.apr.gov.rs/unifiedentitysearch
+        gives_persons: true
+        licence: public register, per-entity lookup
+        refresh: on demand (qualified orgs only)
+        notes: Directors, statutory representatives, board and the mandatory registered e-mail; about 1 request per 10 s.
+      - key: apr_cultural_institutions
+        name: APR Register of Cultural Institutions (since 18 Nov 2022)
+        kind: headless
+        url: https://apr.gov.rs/registers/cultural-institutions/about-register.4571.html
+        gives_persons: false
+        licence: public register
+        icps: [museum, cultural_centre, library]
+        notes: Many public ustanove predate it and sit outside APR's business register; representatives unverified.
+      - key: apr_paid_data
+        name: APR paid packages and data on request
+        kind: bulk
+        url: https://apr.gov.rs/services/e-data-on-request/status-and-other-business-data.4270.html
+        gives_persons: false
+        licence: paid (packages 30k / 60k / 90k RSD per year; up to 45 RSD per entity)
+        notes: Whether package reports include representatives is unverified.
+      - key: moc_culture_datasets
+        name: Ministry of Culture institution datasets (museums and galleries, cultural centres, libraries, theatres)
+        kind: open_data
+        url: https://data.gov.rs/sr/datasets/ustanove-kulture-muzeji-i-galerije-sa-fondom-1/
+        gives_persons: false
+        licence: Serbian Open Data Licence (sodl)
+        refresh: updated Oct 2026
+        icps: [museum, cultural_centre, library]
+        notes: CSV/JSON served from opendata.geosrbija.rs (blocked from non-regional IPs); fields unverified.
+      - key: connected_schools
+        name: Connected schools XLSX (povezane škole, 1,843 school buildings)
+        kind: open_data
+        url: https://data.gov.rs/sr/datasets/povezane-shkole/
+        gives_persons: false
+        licence: Serbian Open Data Licence (sodl)
+        icps: [primary_school, secondary_school]
+        notes: Collapse buildings to schools; izdvojena odeljenja become branches.
+      - key: planplus_directory
+        name: planplus.rs business directory (dečje igraonice per city)
+        kind: bulk
+        url: https://www.planplus.rs/beograd/decije-igraonice
+        gives_persons: false
+        licence: site terms (directory, not a register)
+        icps: [play_centre]
+        notes: About 30 listings per page with name, address, municipality and phone; no website or e-mail.
+    event_portals:
+      - {name: tickets.rs, url: "https://tickets.rs/", exposes: venue, notes: "No kids category; /tour/{slug}_{id}; classify titles with the LLM."}
+      - {name: Gigs Tix Serbia, url: "https://new.gigstix.com/", exposes: unknown, notes: "WordPress /event/ + eventcat taxonomy; WP REST returns 401; migrating to Entrio."}
+      - {name: Facebook Events, url: "https://www.facebook.com/events/", exposes: organiser, notes: "R1 lever (Apify FB-events actor), Serbian Cyrillic + Latin STRONG terms x cities."}
+    channel_priority:
+      by_class:
+        public: [website, facebook, instagram]
+        ngo_club: [facebook, instagram, website]
+        private: [website, instagram, facebook]
+        mixed: [website, facebook, instagram]
+      by_icp:
+        play_centre: [instagram, website, facebook]
+        shopping_mall: [instagram, website, facebook]
+      linkedin: moderate
+      reach_millions: {}
+      notes: >-
+        FB first for public institutions, IG first for private venues; Instagram roughly level with
+        Facebook. Public bodies publish in Cyrillic: dedupe Cyrillic/Latin twin pages. About 47.5% of
+        firms lack own-domain e-mail.
+    egress_hint:
+      region: EU
+      required: true
+      blocked_hosts: [opendata.geosrbija.rs, openapi.apr.gov.rs]
+      browser_hosts: [pretraga2.apr.gov.rs]
+      tls_hosts: [openapi.apr.gov.rs]
+      notes: Run fetchers from EU or Balkan egress with retries; openapi.apr.gov.rs serves an incomplete certificate chain.
+    maps_search_terms:
+      kindergarten: {sr-Cyrl: [вртић, предшколска установа], sr-Latn: [vrtić, predškolska ustanova, privatni vrtić], hu: [óvoda]}
+      primary_school: {sr-Cyrl: [основна школа], sr-Latn: [osnovna škola], hu: [általános iskola]}
+      secondary_school: {sr-Cyrl: [гимназија, средња школа], sr-Latn: [gimnazija, srednja škola], hu: [gimnázium, középiskola]}
+      library: {sr-Cyrl: [библиотека, народна библиотека], sr-Latn: [biblioteka, narodna biblioteka], hu: [könyvtár]}
+      museum: {sr-Cyrl: [музеј, галерија], sr-Latn: [muzej, galerija], hu: [múzeum]}
+      cultural_centre: {sr-Cyrl: [дом културе, културни центар, центар за културу], sr-Latn: [dom kulture, kulturni centar, centar za kulturu], hu: [művelődési ház]}
+      sports_facility: {sr-Cyrl: [спортски центар, спортска хала, базен], sr-Latn: [sportski centar, sportska hala, bazen], hu: [sportcsarnok, uszoda]}
+      sports_club: {sr-Cyrl: [спортски клуб, фудбалски клуб], sr-Latn: [sportski klub, fudbalski klub, škola fudbala, škola plivanja], hu: [sportegyesület]}
+      amusement_park: {sr-Cyrl: [забавни парк, аква парк], sr-Latn: [zabavni park, akva park, luna park], hu: [vidámpark]}
+      play_centre: {sr-Cyrl: [играоница, рођендаоница], sr-Latn: [igraonica, rođendaonica, dečja igraonica], hu: [játszóház]}
+      hotel: {sr-Cyrl: [хотел], sr-Latn: [hotel], hu: [szálloda]}
+      restaurant: {sr-Cyrl: [ресторан], sr-Latn: [restoran], hu: [étterem]}
+      shopping_mall: {sr-Cyrl: [тржни центар], sr-Latn: [tržni centar, šoping centar, mall], hu: [bevásárlóközpont]}
+      municipality: {sr-Cyrl: [општина, градска управа], sr-Latn: [opština, gradska uprava], hu: [önkormányzat]}
+      ngo_association: {sr-Cyrl: [удружење грађана], sr-Latn: [udruženje, udruženje građana], hu: [egyesület]}
+      childrens_centre: {sr-Cyrl: [дечји културни центар, центар за децу], sr-Latn: [dečji kulturni centar, centar za decu]}
+    areas:   # S1 discovery areas, roughly largest first (census population); key is stable
+      - {key: beograd, en: Belgrade, native: Београд, latn: Beograd}
+      - {key: novi_sad, en: Novi Sad, native: Нови Сад, latn: Novi Sad, alt: [Újvidék]}
+      - {key: nis, en: Niš, native: Ниш, latn: Niš}
+      - {key: kragujevac, en: Kragujevac, native: Крагујевац, latn: Kragujevac}
+      - {key: leskovac, en: Leskovac, native: Лесковац, latn: Leskovac}
+      - {key: subotica, en: Subotica, native: Суботица, latn: Subotica, alt: [Szabadka]}
+      - {key: pancevo, en: Pančevo, native: Панчево, latn: Pančevo, alt: [Pancsova]}
+      - {key: krusevac, en: Kruševac, native: Крушевац, latn: Kruševac}
+      - {key: kraljevo, en: Kraljevo, native: Краљево, latn: Kraljevo}
+      - {key: novi_pazar, en: Novi Pazar, native: Нови Пазар, latn: Novi Pazar}
+      - {key: cacak, en: Čačak, native: Чачак, latn: Čačak}
+      - {key: zrenjanin, en: Zrenjanin, native: Зрењанин, latn: Zrenjanin, alt: [Nagybecskerek]}
+      - {key: sabac, en: Šabac, native: Шабац, latn: Šabac}
+      - {key: smederevo, en: Smederevo, native: Смедерево, latn: Smederevo}
+      - {key: valjevo, en: Valjevo, native: Ваљево, latn: Valjevo}
+      - {key: vranje, en: Vranje, native: Врање, latn: Vranje}
+      - {key: sombor, en: Sombor, native: Сомбор, latn: Sombor, alt: [Zombor]}
+      - {key: uzice, en: Užice, native: Ужице, latn: Užice}
+      - {key: jagodina, en: Jagodina, native: Јагодина, latn: Jagodina}
+      - {key: sremska_mitrovica, en: Sremska Mitrovica, native: Сремска Митровица, latn: Sremska Mitrovica}
+      - {key: kikinda, en: Kikinda, native: Кикинда, latn: Kikinda, alt: [Nagykikinda]}
+      - {key: vrsac, en: Vršac, native: Вршац, latn: Vršac, alt: [Versec]}
+      - {key: zajecar, en: Zaječar, native: Зајечар, latn: Zaječar}
+      - {key: pirot, en: Pirot, native: Пирот, latn: Pirot}
+    legal_note: >-
+      Opt-in for e-mail on paper (Electronic Communications Act Art. 148 vs Advertising Act Art. 63
+      conflict); first touch by landline or page inbox until counsel confirms.
+    notes: List-driven and patchier than HR; heads come from websites, godišnji plan rada PDFs and APR per-entity lookups.
+
+  HR:
+    code: HR
+    name: {en: Croatia, native: Hrvatska}
+    languages: [hr, it]
+    scripts: [Latn]
+    phone_region: HR
+    lexicon_groups: [sr_latn, sr_cyrl, ijekavian_cyrl, hr, bs_cnr, ascii_variants, intl]
+    date_languages: [hr, en]
+    persona_pack: HR
+    freemail_extra: [t-com.hr, net.hr, inet.hr, globalnet.hr, vip.hr, xnet.hr, htnet.hr, hinet.hr, iskon.hr,
+      optinet.hr, kabelnet.hr, amis.hr]
+    shared_institutional_domains: [skole.hr, carnet.hr, gov.hr]
+    id_schemes:
+      - {scheme: HR_OIB, label: "OIB (11 digits, ISO 7064)"}
+      - {scheme: HR_MBS, label: court-register MBS}
+    registry_sources:
+      - key: registar_udruga
+        name: Registar udruga (associations, incl. most sports clubs; Osobe table)
+        kind: open_data
+        url: https://data.gov.hr/ckan/dataset/registar-udruga
+        gives_persons: true
+        licence: Otvorena dozvola
+        refresh: daily
+        icps: [ngo_association, sports_club, play_centre]
+        notes: >-
+          71,426 associations (42,882 active; 24,359 active mention children, family or youth in
+          CILJEVI / CILJANE_SKUPINE: a free prefilter). Osobe: 200,493 rows, 126,271 authorised
+          representatives with FUNKCIJA (predsjednik, tajnik). Store name and role only.
+      - key: sudreg_open_api
+        name: Sudski registar open API (per-table snapshots)
+        kind: bulk
+        url: https://sudreg-data.gov.hr/api/javni
+        gives_persons: false
+        licence: open (free registration, OAuth2 client credentials)
+        refresh: daily
+        icps: [play_centre, hotel, restaurant, shopping_mall, kindergarten]
+        notes: subjekti, tvrtke, email_adrese, pretezite_djelatnosti (NKD), gfi; detalji_subjekta about 6 requests per minute. No persons endpoint.
+      - key: sudreg_web
+        name: Sudski registar web search (APEX)
+        kind: headless
+        url: https://sudreg.pravosudje.hr/
+        gives_persons: true
+        licence: public register
+        refresh: on demand (qualified orgs only)
+        notes: Representatives, supervisory board and founders; plain HTTP replay is blocked. Apify studio-amba/sudreg-scraper about $1.20-2.00 per 1k (1 user).
+      - key: mzo_primary_schools
+        name: Ministry of Science, Education and Youth - primary schools (e-Matica)
+        kind: open_data
+        url: https://data.gov.hr/ckan/dataset/osnovne-skole
+        gives_persons: true
+        licence: Otvorena dozvola
+        refresh: snapshot 2025-05-19
+        icps: [primary_school]
+        notes: 926 schools, 910 with the principal's name (Ravnatelj), 924 with e-mail. Keep all 926 as separate orgs (shared skole.hr hosts).
+      - key: mzo_secondary_schools
+        name: Ministry of Science, Education and Youth - secondary schools
+        kind: open_data
+        url: https://data.gov.hr/ckan/dataset/srednje-skole
+        gives_persons: false
+        licence: Otvorena dozvola
+        icps: [secondary_school]
+      - key: mzo_kindergartens
+        name: Ministry of Science, Education and Youth - kindergartens (dječji vrtići)
+        kind: open_data
+        url: https://data.gov.hr/ckan/dataset/djecji-vrtici
+        gives_persons: false
+        licence: Otvorena dozvola
+        icps: [kindergarten]
+        notes: 885 kindergartens with e-mail (883) and phone (880); no head name.
+      - key: mdc_museum_register
+        name: Museum register (upisnik.mdc.hr)
+        kind: open_data
+        url: https://data.gov.hr/ckan/dataset/upisnik_mdc_hr
+        gives_persons: false
+        licence: Otvorena dozvola
+        icps: [museum]
+      - key: budget_users_register
+        name: Register of budget and extra-budgetary users (Ministry of Finance)
+        kind: open_data
+        url: https://data.gov.hr/ckan/dataset/registar-proracunskih-i-izvanproracunskih-korisnika
+        gives_persons: false
+        licence: Otvorena dozvola
+        icps: [municipality, library, museum, cultural_centre, kindergarten]
+      - key: sports_register
+        name: Registar sportskih djelatnosti
+        kind: open_data
+        url: https://data.gov.hr/ckan/dataset/registar-sportskih-djelatnosti1
+        gives_persons: false
+        licence: Otvorena dozvola
+        icps: [sports_club, sports_facility]
+      - key: fininfo
+        name: Fininfo.hr (paid company data with persons)
+        kind: bulk
+        url: https://www.fininfo.hr/Home/PackageComparison
+        gives_persons: true
+        licence: paid (EUR 375-1,180 per year)
+    event_portals:
+      - {name: Ulaznice.hr, url: "https://www.ulaznice.hr/web/", exposes: organiser, notes: "Server-rendered; /web/event/{organizerId}/{eventId} embeds the organiser; kids' theatres listed."}
+      - {name: Entrio, url: "https://www.entrio.hr/", exposes: organiser, notes: "Dominant SEE ticketing group (403 to bots); data partnership covers HR/BA/SI/RS/ME."}
+      - {name: Zagreb Tourist Board events, url: "https://www.infozagreb.hr/en/events", exposes: unknown, notes: Calendar with date filters.}
+      - {name: divan.fyi kids zone, url: "https://divan.fyi/en/kamo-s-djecom-djecja-dogadjanja/", exposes: organiser, notes: Zagreb / Split guide with a kids category.}
+      - {name: zgportal events, url: "https://www.zgportal.com/zgdogadanja/", exposes: unknown, notes: Events news.}
+    channel_priority:
+      by_class:
+        public: [website, facebook, instagram]
+        ngo_club: [facebook, website, instagram]
+        private: [website, facebook, instagram]
+        mixed: [website, facebook, instagram]
+      linkedin: strong
+      reach_millions: {facebook: 1.95, instagram: 1.55, linkedin: 1.20, tiktok: 1.31}
+      notes: FB first for institutions and NGOs (only ~3% of associations have websites); 67% of enterprises have a website.
+    egress_hint:
+      region: EU
+      required: false
+      blocked_hosts: [www.entrio.hr]
+      browser_hosts: [sudreg.pravosudje.hr]
+      tls_hosts: []
+      notes: Croatian open data is reachable from EU hosts; sudreg web search needs a headless browser.
+    maps_search_terms:
+      kindergarten: {hr: [dječji vrtić, vrtić, privatni vrtić]}
+      primary_school: {hr: [osnovna škola]}
+      secondary_school: {hr: [gimnazija, srednja škola]}
+      library: {hr: [knjižnica, gradska knjižnica, narodna knjižnica]}
+      museum: {hr: [muzej, galerija, gradski muzej]}
+      cultural_centre: {hr: [pučko otvoreno učilište, centar za kulturu, dom kulture, kulturni centar]}
+      sports_facility: {hr: [sportski centar, sportska dvorana, bazen, klizalište]}
+      sports_club: {hr: [sportski klub, nogometni klub, škola nogometa, plivački klub]}
+      amusement_park: {hr: [zabavni park, aquapark, luna park]}
+      play_centre: {hr: [igraonica, dječja igraonica, rođendaonica]}
+      hotel: {hr: [hotel, resort], it: [albergo]}
+      restaurant: {hr: [restoran, konoba]}
+      shopping_mall: {hr: [trgovački centar, shopping centar]}
+      municipality: {hr: [općina, gradska uprava]}
+      ngo_association: {hr: [udruga]}
+      childrens_centre: {hr: [dječji centar, centar za djecu i mlade]}
+    areas:   # S1 discovery areas, roughly largest first (census population); key is stable
+      - {key: zagreb, en: Zagreb, native: Zagreb, latn: Zagreb}
+      - {key: split, en: Split, native: Split, latn: Split}
+      - {key: rijeka, en: Rijeka, native: Rijeka, latn: Rijeka, alt: [Fiume]}
+      - {key: osijek, en: Osijek, native: Osijek, latn: Osijek}
+      - {key: zadar, en: Zadar, native: Zadar, latn: Zadar, alt: [Zara]}
+      - {key: velika_gorica, en: Velika Gorica, native: Velika Gorica, latn: Velika Gorica}
+      - {key: slavonski_brod, en: Slavonski Brod, native: Slavonski Brod, latn: Slavonski Brod}
+      - {key: pula, en: Pula, native: Pula, latn: Pula, alt: [Pola]}
+      - {key: karlovac, en: Karlovac, native: Karlovac, latn: Karlovac}
+      - {key: varazdin, en: Varaždin, native: Varaždin, latn: Varaždin}
+      - {key: sibenik, en: Šibenik, native: Šibenik, latn: Šibenik}
+      - {key: sisak, en: Sisak, native: Sisak, latn: Sisak}
+      - {key: dubrovnik, en: Dubrovnik, native: Dubrovnik, latn: Dubrovnik, alt: [Ragusa]}
+      - {key: kastela, en: Kaštela, native: Kaštela, latn: Kaštela}
+      - {key: samobor, en: Samobor, native: Samobor, latn: Samobor}
+      - {key: bjelovar, en: Bjelovar, native: Bjelovar, latn: Bjelovar}
+      - {key: vinkovci, en: Vinkovci, native: Vinkovci, latn: Vinkovci}
+      - {key: koprivnica, en: Koprivnica, native: Koprivnica, latn: Koprivnica}
+      - {key: dakovo, en: Đakovo, native: Đakovo, latn: Đakovo}
+      - {key: cakovec, en: Čakovec, native: Čakovec, latn: Čakovec}
+    legal_note: B2B opt-out (ZEK Art. 50(4)); every e-mail needs sender identity, a free opt-out and a GDPR Art. 14 notice.
+    notes: The cleanest data country of the original pilot set; all school staff have ime.prezime@skole.hr, never guess them.
+
+  BA:
+    code: BA
+    name: {en: Bosnia and Herzegovina, native: Bosna i Hercegovina, native_alt: [Босна и Херцеговина]}
+    languages: [bs, hr, sr]
+    scripts: [Latn, Cyrl]
+    phone_region: BA
+    lexicon_groups: [sr_latn, sr_cyrl, ijekavian_cyrl, hr, bs_cnr, ascii_variants, intl]
+    date_languages: [bs, hr, sr, en]
+    persona_pack: BA
+    freemail_extra: [bih.net.ba, tel.net.ba, teol.net, blic.net, lol.ba, logosoft.ba, telrad.net]
+    shared_institutional_domains: [rs.ba]
+    id_schemes:
+      - {scheme: BA_JIB, label: JIB tax number (13 digits)}
+      - {scheme: BA_MBS, label: court-register number}
+    registry_sources:
+      - key: bizreg_fbih
+        name: FBiH business register (bizreg.pravosudje.ba, Oracle APEX)
+        kind: headless
+        url: https://bizreg.pravosudje.ba/
+        gives_persons: true
+        licence: public register
+        refresh: on demand
+        notes: Founders and managers (lica ovlaštena za zastupanje).
+      - key: bizreg_rs_apif
+        name: Republika Srpska APIF business register
+        kind: headless
+        url: https://bizreg.esrpska.com
+        gives_persons: true
+        licence: public register
+        notes: Founders, representatives and beneficial owners; did not respond from a non-regional host.
+      - key: bizreg_brcko
+        name: Brčko District e-Registar
+        kind: bulk
+        url: https://bizreg.osbd.ba/
+        gives_persons: true
+        licence: public register
+        notes: Daily open-data export reported by Topograph (unverified on the site).
+      - key: opensanctions_ba
+        name: OpenSanctions ba_companies / ba_rs_apif (FollowTheMoney JSON)
+        kind: bulk
+        url: https://www.opensanctions.org/datasets/ba_companies/
+        gives_persons: true
+        licence: CC BY-NC 4.0 (commercial licence required; outreach_use=false until licensed)
+        notes: About 52.8k companies / 135.7k people (FBiH + Brčko) and 23.2k / 33.6k (RS).
+      - key: topograph_ba
+        name: Topograph register API (beta)
+        kind: per_entity_api
+        url: https://www.topograph.co/countries/ba.md
+        gives_persons: true
+        licence: paid (pricing not public)
+    event_portals:
+      - {name: kupikartu.ba, url: "https://www.kupikartu.ba/", exposes: unknown, notes: "/karte/kategorija/{n} and /karte/event/{id}/{slug}; kids' New Year shows listed."}
+      - {name: karter.ba, url: "https://karter.ba/", exposes: unknown, notes: JavaScript-rendered; not checked.}
+      - {name: Facebook Events, url: "https://www.facebook.com/events/", exposes: organiser, notes: Main channel for institutions.}
+    channel_priority:
+      by_class:
+        public: [website, facebook, instagram]
+        ngo_club: [facebook, website, instagram]
+        private: [website, facebook, instagram]
+        mixed: [website, facebook, instagram]
+      linkedin: weak
+      reach_millions: {facebook: 1.55, instagram: 1.30, linkedin: 0.51, tiktok: 1.08}
+      notes: FB first for institutions. Republika Srpska institutions publish in ijekavian Cyrillic; Herzegovina uses the Croatian lexicon.
+    egress_hint:
+      region: EU
+      required: false
+      blocked_hosts: [bizreg.esrpska.com]
+      browser_hosts: [bizreg.pravosudje.ba]
+      tls_hosts: []
+      notes: Three APEX-style registers, per entity only.
+    maps_search_terms:
+      kindergarten: {bs: [vrtić, dječiji vrtić, obdanište, predškolska ustanova], sr-Cyrl: [вртић, дјечији вртић, предшколска установа]}
+      primary_school: {bs: [osnovna škola], sr-Cyrl: [основна школа]}
+      secondary_school: {bs: [gimnazija, srednja škola], sr-Cyrl: [гимназија, средња школа]}
+      library: {bs: [biblioteka, narodna biblioteka, knjižnica], sr-Cyrl: [библиотека, народна библиотека]}
+      museum: {bs: [muzej, galerija], sr-Cyrl: [музеј, галерија]}
+      cultural_centre: {bs: [dom kulture, centar za kulturu, kulturni centar], sr-Cyrl: [дом културе, центар за културу]}
+      sports_facility: {bs: [sportska dvorana, sportski centar, bazen], sr-Cyrl: [спортска дворана, спортски центар]}
+      sports_club: {bs: [sportski klub, fudbalski klub, nogometni klub], sr-Cyrl: [спортски клуб, фудбалски клуб]}
+      amusement_park: {bs: [zabavni park, akva park], sr-Cyrl: [забавни парк]}
+      play_centre: {bs: [igraonica, dječija igraonica, rođendaonica], sr-Cyrl: [играоница, рођендаоница]}
+      hotel: {bs: [hotel], sr-Cyrl: [хотел]}
+      restaurant: {bs: [restoran], sr-Cyrl: [ресторан]}
+      shopping_mall: {bs: [tržni centar, shopping centar], sr-Cyrl: [тржни центар]}
+      municipality: {bs: [općina, opština], sr-Cyrl: [општина]}
+      ngo_association: {bs: [udruženje, udruženje građana, udruga], sr-Cyrl: [удружење грађана]}
+      childrens_centre: {bs: [dječiji kulturni centar, centar za djecu], sr-Cyrl: [дјечији културни центар]}
+    areas:   # S1 discovery areas, roughly largest first (census population); key is stable
+      - {key: sarajevo, en: Sarajevo, native: Sarajevo, latn: Sarajevo, alt: [Сарајево]}
+      - {key: banja_luka, en: Banja Luka, native: Banja Luka, latn: Banja Luka, alt: [Бања Лука]}
+      - {key: tuzla, en: Tuzla, native: Tuzla, latn: Tuzla, alt: [Тузла]}
+      - {key: zenica, en: Zenica, native: Zenica, latn: Zenica, alt: [Зеница]}
+      - {key: bijeljina, en: Bijeljina, native: Bijeljina, latn: Bijeljina, alt: [Бијељина]}
+      - {key: mostar, en: Mostar, native: Mostar, latn: Mostar, alt: [Мостар]}
+      - {key: prijedor, en: Prijedor, native: Prijedor, latn: Prijedor, alt: [Приједор]}
+      - {key: brcko, en: Brčko, native: Brčko, latn: Brčko, alt: [Брчко]}
+      - {key: doboj, en: Doboj, native: Doboj, latn: Doboj, alt: [Добој]}
+      - {key: cazin, en: Cazin, native: Cazin, latn: Cazin, alt: [Цазин]}
+      - {key: zivinice, en: Živinice, native: Živinice, latn: Živinice, alt: [Живинице]}
+      - {key: bihac, en: Bihać, native: Bihać, latn: Bihać, alt: [Бихаћ]}
+      - {key: zvornik, en: Zvornik, native: Zvornik, latn: Zvornik, alt: [Зворник]}
+      - {key: gradiska, en: Gradiška, native: Gradiška, latn: Gradiška, alt: [Градишка]}
+      - {key: travnik, en: Travnik, native: Travnik, latn: Travnik, alt: [Травник]}
+      - {key: gracanica, en: Gračanica, native: Gračanica, latn: Gračanica, alt: [Грачаница]}
+      - {key: lukavac, en: Lukavac, native: Lukavac, latn: Lukavac, alt: [Лукавац]}
+      - {key: trebinje, en: Trebinje, native: Trebinje, latn: Trebinje, alt: [Требиње]}
+      - {key: sanski_most, en: Sanski Most, native: Sanski Most, latn: Sanski Most, alt: [Сански Мост]}
+      - {key: istocno_sarajevo, en: East Sarajevo, native: Istočno Sarajevo, latn: Istočno Sarajevo, alt: [Источно Сарајево]}
+    legal_note: Treat as opt-in for named people (new LPDP, Sl. glasnik BiH 12/2025, applies from 4 Oct 2025); the Art. 23 objection notice is mandatory.
+    notes: No state-level register; associations are registered separately with no open bulk list.
+
+  ME:
+    code: ME
+    name: {en: Montenegro, native: Crna Gora, native_alt: [Црна Гора]}
+    languages: [cnr, sr, bs, sq]
+    scripts: [Latn, Cyrl]
+    phone_region: ME
+    lexicon_groups: [sr_latn, sr_cyrl, ijekavian_cyrl, hr, bs_cnr, ascii_variants, sq, intl]
+    date_languages: [cnr, sr, sq, en]
+    persona_pack: ME
+    freemail_extra: [t-com.me]
+    shared_institutional_domains: []
+    id_schemes:
+      - {scheme: ME_PIB, label: PIB tax number}
+    registry_sources:
+      - key: crps_irms
+        name: CRPS business register on the Tax Administration IRMS portal
+        kind: headless
+        url: https://irms.tax.gov.me/public/search-register/business-entities
+        gives_persons: true
+        licence: public register
+        refresh: on demand (never automated behind reCAPTCHA)
+        notes: JS single-page app with reCAPTCHA; 'Ovlašćena lica' sections probably show names (unconfirmed on a live record).
+      - key: ngo_list
+        name: Spisak aktivnih nevladinih udruženja (data.gov.me)
+        kind: open_data
+        url: https://data.gov.me/en/dataset/spisak-aktivnih-nevladinih-udruzenja-januar-2025
+        gives_persons: false
+        licence: reportedly cc-nc (non-commercial; unverified) - internal seed only, outreach_use=false
+        icps: [ngo_association, sports_club]
+        notes: ID, NAZIV, SJEDIŠTE only.
+      - key: schools_2019
+        name: Obrazovno-vaspitne ustanove 2019/20 (data.gov.me)
+        kind: open_data
+        url: https://data.gov.me/en/dataset/obrazovno-vaspitne-ustanove-u-skolskoj-201920-godini
+        gives_persons: false
+        licence: data.gov.me terms
+        icps: [kindergarten, primary_school, secondary_school]
+        notes: Stale; use as a seed only.
+      - key: sluzbeni_list
+        name: Službeni list notices (new companies)
+        kind: bulk
+        url: https://www.sluzbenilist.me/
+        gives_persons: true
+        licence: official gazette
+        notes: Notices name founders and the executive director.
+      - key: topograph_me
+        name: Topograph register API (beta)
+        kind: per_entity_api
+        url: https://www.topograph.co/countries/me.md
+        gives_persons: true
+        licence: paid (pricing not public)
+    event_portals:
+      - {name: Gigs Tix Montenegro, url: "https://www.gigstix.me/", exposes: unknown, notes: "/dogadaji/istrazi; entrio.me redirects here."}
+      - {name: ulaznice.me, url: "https://ulaznice.me/", exposes: unknown, notes: JavaScript-rendered.}
+      - {name: Facebook Events, url: "https://www.facebook.com/events/", exposes: organiser, notes: Secondary to Instagram.}
+    channel_priority:
+      by_class:
+        public: [website, instagram, facebook]
+        ngo_club: [instagram, facebook, website]
+        private: [instagram, website, facebook]
+        mixed: [website, instagram, facebook]
+      linkedin: moderate
+      reach_millions: {instagram: 0.445, facebook: 0.329, linkedin: 0.170, tiktok: 0.395}
+      notes: Instagram dominates (70.6% of the population). Small universe - curate once and scan everything.
+    egress_hint:
+      region: ME
+      required: true
+      blocked_hosts: [gov.me, data.gov.me, crps.me]
+      browser_hosts: [irms.tax.gov.me, ulaznice.me]
+      tls_hosts: []
+      notes: Government hosts refuse non-regional IPs; use a regional egress VPS.
+    maps_search_terms:
+      kindergarten: {cnr: [vrtić, predškolska ustanova, dječji vrtić], sr-Cyrl: [вртић], sq: [kopsht]}
+      primary_school: {cnr: [osnovna škola], sr-Cyrl: [основна школа], sq: [shkollë fillore]}
+      secondary_school: {cnr: [gimnazija, srednja škola], sr-Cyrl: [гимназија], sq: [gjimnaz]}
+      library: {cnr: [biblioteka, narodna biblioteka], sr-Cyrl: [библиотека], sq: [bibliotekë]}
+      museum: {cnr: [muzej, galerija], sr-Cyrl: [музеј], sq: [muze]}
+      cultural_centre: {cnr: [centar za kulturu, dom kulture], sr-Cyrl: [центар за културу], sq: [qendër kulturore]}
+      sports_facility: {cnr: [sportski centar, sportska dvorana, bazen], sr-Cyrl: [спортски центар]}
+      sports_club: {cnr: [sportski klub, fudbalski klub], sr-Cyrl: [спортски клуб], sq: [klub sportiv]}
+      amusement_park: {cnr: [zabavni park, akva park]}
+      play_centre: {cnr: [igraonica, dječja igraonica, rođendaonica], sr-Cyrl: [играоница]}
+      hotel: {cnr: [hotel, resort], sr-Cyrl: [хотел], sq: [hotel]}
+      restaurant: {cnr: [restoran, konoba], sr-Cyrl: [ресторан], sq: [restorant]}
+      shopping_mall: {cnr: [tržni centar, shopping centar, mall]}
+      municipality: {cnr: [opština, glavni grad], sr-Cyrl: [општина], sq: [komuna]}
+      ngo_association: {cnr: [nevladina organizacija, udruženje, NVO], sr-Cyrl: [удружење]}
+      childrens_centre: {cnr: [centar za djecu, dječji centar]}
+    areas:   # S1 discovery areas, roughly largest first (census population); key is stable
+      - {key: podgorica, en: Podgorica, native: Podgorica, latn: Podgorica, alt: [Подгорица]}
+      - {key: niksic, en: Nikšić, native: Nikšić, latn: Nikšić, alt: [Никшић]}
+      - {key: herceg_novi, en: Herceg Novi, native: Herceg Novi, latn: Herceg Novi, alt: [Херцег Нови]}
+      - {key: pljevlja, en: Pljevlja, native: Pljevlja, latn: Pljevlja, alt: [Пљевља]}
+      - {key: bijelo_polje, en: Bijelo Polje, native: Bijelo Polje, latn: Bijelo Polje, alt: [Бијело Поље]}
+      - {key: bar, en: Bar, native: Bar, latn: Bar, alt: [Бар]}
+      - {key: budva, en: Budva, native: Budva, latn: Budva, alt: [Будва]}
+      - {key: cetinje, en: Cetinje, native: Cetinje, latn: Cetinje, alt: [Цетиње]}
+      - {key: berane, en: Berane, native: Berane, latn: Berane, alt: [Беране]}
+      - {key: ulcinj, en: Ulcinj, native: Ulcinj, latn: Ulcinj, alt: [Улцињ, Ulqin]}
+      - {key: tivat, en: Tivat, native: Tivat, latn: Tivat, alt: [Тиват]}
+      - {key: rozaje, en: Rožaje, native: Rožaje, latn: Rožaje, alt: [Рожаје]}
+      - {key: kotor, en: Kotor, native: Kotor, latn: Kotor, alt: [Котор]}
+      - {key: danilovgrad, en: Danilovgrad, native: Danilovgrad, latn: Danilovgrad, alt: [Даниловград]}
+      - {key: tuzi, en: Tuzi, native: Tuzi, latn: Tuzi, alt: [Тузи, Tuz]}
+      - {key: plav, en: Plav, native: Plav, latn: Plav, alt: [Плав, Plavë]}
+      - {key: kolasin, en: Kolašin, native: Kolašin, latn: Kolašin, alt: [Колашин]}
+      - {key: mojkovac, en: Mojkovac, native: Mojkovac, latn: Mojkovac, alt: [Мојковац]}
+    legal_note: >-
+      Opt-in: the old PDPL applies until the new law does on 19 Mar 2027 (consent for marketing,
+      Agency approval for non-EU transfers). Default to org-level output only.
+    notes: Montenegrin Latin adds ś/ź (fold to s/z); Albanian content in Ulcinj and Tuzi; coastal sites in en/ru/de.
+
+  MK:
+    code: MK
+    name: {en: North Macedonia, native: Северна Македонија, native_alt: [Severna Makedonija]}
+    languages: [mk, sq]
+    scripts: [Cyrl, Latn]
+    phone_region: MK
+    lexicon_groups: [mk, sq, intl]
+    date_languages: [mk, sq, en]
+    persona_pack: MK
+    freemail_extra: [t-home.mk, mt.net.mk, on.net.mk, unet.com.mk, mol.com.mk]
+    shared_institutional_domains: []
+    id_schemes:
+      - {scheme: MK_EMBS, label: EMBS company number}
+      - {scheme: MK_EDB, label: EDB tax number}
+    registry_sources:
+      - key: crm
+        name: Central Registry (crm.com.mk)
+        kind: headless
+        url: https://www.crm.com.mk/
+        gives_persons: false
+        licence: free basic profile; officer lists probably paid
+        notes: No API or bulk data; refused connections from a non-regional host.
+      - key: data_gov_mk_municipal
+        name: Municipal registers on data.gov.mk (schools, kindergartens, sports and civic associations)
+        kind: open_data
+        url: https://data.gov.mk/
+        gives_persons: false
+        licence: CC0
+        icps: [primary_school, kindergarten, sports_club, ngo_association]
+        notes: Only some municipalities (Gazi Baba, Kruševo, Dojran, Karpoš); no national or museum lists.
+      - key: topograph_mk
+        name: Topograph register API (beta)
+        kind: per_entity_api
+        url: https://www.topograph.co/countries/mk.md
+        gives_persons: true
+        licence: paid (pricing not public)
+        notes: Legal representatives and shareholders; pilot for representatives.
+    event_portals:
+      - {name: Facebook Events, url: "https://www.facebook.com/events/", exposes: organiser, notes: "No ticket portal verified; FB is the main institutional channel."}
+    channel_priority:
+      by_class:
+        public: [website, facebook, instagram]
+        ngo_club: [facebook, website, instagram]
+        private: [website, facebook, instagram]
+        mixed: [website, facebook, instagram]
+      linkedin: moderate
+      reach_millions: {facebook: 1.03, instagram: 0.91, linkedin: 0.45, tiktok: 0.733}
+      notes: FB first for institutions. Never transliterate Macedonian for the LLM; no Mistral for mk.
+    egress_hint:
+      region: BALKAN
+      required: true
+      blocked_hosts: [crm.com.mk, www.crm.com.mk]
+      browser_hosts: []
+      tls_hosts: []
+      notes: Government hosts refused non-regional connections.
+    maps_search_terms:
+      kindergarten: {mk: [детска градинка, градинка], sq: [kopsht]}
+      primary_school: {mk: [основно училиште], sq: [shkollë fillore]}
+      secondary_school: {mk: [гимназија, средно училиште], sq: [shkollë e mesme, gjimnaz]}
+      library: {mk: [библиотека, градска библиотека], sq: [bibliotekë]}
+      museum: {mk: [музеј, галерија], sq: [muze]}
+      cultural_centre: {mk: [дом на култура, културен центар], sq: [shtëpia e kulturës, qendër kulturore]}
+      sports_facility: {mk: [спортски центар, спортска сала, базен], sq: [qendër sportive, pishinë]}
+      sports_club: {mk: [спортски клуб, фудбалски клуб], sq: [klub sportiv]}
+      amusement_park: {mk: [забавен парк, луна парк, аква парк], sq: [park lojërash]}
+      play_centre: {mk: [детска играорница, играорница], sq: [këndi i lojërave]}
+      hotel: {mk: [хотел], sq: [hotel]}
+      restaurant: {mk: [ресторан], sq: [restorant]}
+      shopping_mall: {mk: [трговски центар], sq: [qendër tregtare]}
+      municipality: {mk: [општина], sq: [komuna]}
+      ngo_association: {mk: [здружение на граѓани, здружение], sq: [shoqatë, organizatë joqeveritare]}
+      childrens_centre: {mk: [детски центар, детски културен центар], sq: [qendër për fëmijë]}
+    areas:   # S1 discovery areas, roughly largest first (census population); key is stable
+      - {key: skopje, en: Skopje, native: Скопје, latn: Skopje, alt: [Shkup]}
+      - {key: kumanovo, en: Kumanovo, native: Куманово, latn: Kumanovo, alt: [Kumanovë]}
+      - {key: bitola, en: Bitola, native: Битола, latn: Bitola, alt: [Manastir]}
+      - {key: tetovo, en: Tetovo, native: Тетово, latn: Tetovo, alt: [Tetovë]}
+      - {key: prilep, en: Prilep, native: Прилеп, latn: Prilep}
+      - {key: gostivar, en: Gostivar, native: Гостивар, latn: Gostivar}
+      - {key: ohrid, en: Ohrid, native: Охрид, latn: Ohrid, alt: [Ohër]}
+      - {key: struga, en: Struga, native: Струга, latn: Struga, alt: [Strugë]}
+      - {key: strumica, en: Strumica, native: Струмица, latn: Strumica}
+      - {key: veles, en: Veles, native: Велес, latn: Veles}
+      - {key: stip, en: Štip, native: Штип, latn: Štip, alt: [Shtip]}
+      - {key: kicevo, en: Kičevo, native: Кичево, latn: Kičevo, alt: [Kërçovë]}
+      - {key: kavadarci, en: Kavadarci, native: Кавадарци, latn: Kavadarci}
+      - {key: kocani, en: Kočani, native: Кочани, latn: Kočani}
+      - {key: radovis, en: Radoviš, native: Радовиш, latn: Radoviš}
+      - {key: gevgelija, en: Gevgelija, native: Гевгелија, latn: Gevgelija}
+      - {key: debar, en: Debar, native: Дебар, latn: Debar, alt: [Dibër]}
+      - {key: kriva_palanka, en: Kriva Palanka, native: Крива Паланка, latn: Kriva Palanka}
+      - {key: negotino, en: Negotino, native: Неготино, latn: Negotino}
+      - {key: sveti_nikole, en: Sveti Nikole, native: Свети Николе, latn: Sveti Nikole}
+    legal_note: Opt-in for named individuals, opt-out with identification for organisational addresses (conservative; sources conflict).
+    notes: Macedonian Cyrillic has Ѓ, Ќ, Ѕ; 'dj' means Џ in Macedonian but Đ in Serbian. .мкд = xn--d1alf.
+
+  SI:
+    code: SI
+    name: {en: Slovenia, native: Slovenija}
+    languages: [sl, it, hu]
+    scripts: [Latn]
+    phone_region: SI
+    lexicon_groups: [sl, intl]
+    date_languages: [sl, hu, en]
+    persona_pack: SI
+    freemail_extra: [siol.net, siol.com, t-2.net, amis.net, volja.net, email.si, telemach.net, guest.arnes.si]
+    shared_institutional_domains: [arnes.si]
+    id_schemes:
+      - {scheme: SI_MS, label: matična številka}
+      - {scheme: SI_DS, label: davčna številka}
+    registry_sources:
+      - key: ajpes_prs_opsi
+        name: Poslovni register Slovenije (OPSI open data)
+        kind: open_data
+        url: https://podatki.gov.si/dataset/poslovni-register-slovenije
+        gives_persons: false
+        licence: CC BY 4.0
+        refresh: every two weeks
+        icps: [ngo_association, sports_club, play_centre, hotel, restaurant, shopping_mall, kindergarten, museum, cultural_centre, library]
+        notes: All units with matična številka, name, address, legal form; no persons.
+      - key: ajpes_eprs
+        name: AJPES ePRS (free login, person search)
+        kind: headless
+        url: https://www.ajpes.si/prs/
+        gives_persons: true
+        licence: free registration; one entity at a time
+        refresh: on demand
+        notes: Founder, partner, representative (zastopnik), supervisory board; free signed PDF extracts.
+      - key: ajpes_rest_prs_info
+        name: AJPES restPrsInfo web service and FTP snapshots
+        kind: per_entity_api
+        url: https://www.ajpes.si/Doc/AJPES/Za_razvijalce/restPrsInfo_Opis_servisa_za_razvijalce.pdf
+        gives_persons: true
+        licence: paid (PRS reuse tariff); bulk persons need a legal basis
+      - key: youth_ngo_register
+        name: Evidenca organizacij v javnem interesu v mladinskem sektorju
+        kind: open_data
+        url: https://podatki.gov.si/dataset/evidenca-organizacij-v-javnem-intersu-v-mladinskem-sektorju
+        gives_persons: false
+        licence: OPSI terms
+        refresh: updated Nov 2026
+        icps: [ngo_association, childrens_centre]
+      - key: bizi_si
+        name: Bizi.si API (Clean Basic / Premium)
+        kind: per_entity_api
+        url: https://www.bizi.si/storitve/api-dostop/
+        gives_persons: true
+        licence: paid (EUR 69-138 per month for 4,000 IDs; persons in Premium)
+    event_portals:
+      - {name: mojekarte.si, url: "https://www.mojekarte.si/si/zanr/50/otroci-druzina.html", exposes: organiser, notes: "Kids genres 50/500/501/504/507/508; event pages link the provider (ponudnik) and venue; crawl-delay 10."}
+      - {name: Entrio Slovenia, url: "https://www.entrio.si/", exposes: organiser, notes: Returns 403 to bots.}
+    channel_priority:
+      by_class:
+        public: [website, facebook, instagram]
+        ngo_club: [facebook, website, instagram]
+        private: [website, facebook, instagram]
+        mixed: [website, facebook, instagram]
+      linkedin: strong
+      reach_millions: {facebook: 0.999, instagram: 0.719, linkedin: 0.63, tiktok: 0.543}
+      notes: FB first for institutions; LinkedIn has the best ratio after Croatia.
+    egress_hint:
+      region: EU
+      required: false
+      blocked_hosts: [www.entrio.si]
+      browser_hosts: [www.ajpes.si]
+      tls_hosts: []
+      notes: OPSI and AJPES are reachable from EU hosts; ePRS needs a logged-in browser session.
+    maps_search_terms:
+      kindergarten: {sl: [vrtec, zasebni vrtec]}
+      primary_school: {sl: [osnovna šola]}
+      secondary_school: {sl: [gimnazija, srednja šola]}
+      library: {sl: [knjižnica, mestna knjižnica]}
+      museum: {sl: [muzej, galerija]}
+      cultural_centre: {sl: [kulturni dom, kulturni center]}
+      sports_facility: {sl: [športni center, športna dvorana, bazen]}
+      sports_club: {sl: [športni klub, nogometni klub, športno društvo]}
+      amusement_park: {sl: [zabaviščni park, vodni park, akvapark]}
+      play_centre: {sl: [igralnica, otroška igralnica]}
+      hotel: {sl: [hotel]}
+      restaurant: {sl: [restavracija, gostilna]}
+      shopping_mall: {sl: [nakupovalni center]}
+      municipality: {sl: [občina]}
+      ngo_association: {sl: [društvo, zveza društev, zavod]}
+      childrens_centre: {sl: [mladinski center, otroški center]}
+    areas:   # S1 discovery areas, roughly largest first (census population); key is stable
+      - {key: ljubljana, en: Ljubljana, native: Ljubljana, latn: Ljubljana}
+      - {key: maribor, en: Maribor, native: Maribor, latn: Maribor}
+      - {key: kranj, en: Kranj, native: Kranj, latn: Kranj}
+      - {key: koper, en: Koper, native: Koper, latn: Koper, alt: [Capodistria]}
+      - {key: celje, en: Celje, native: Celje, latn: Celje}
+      - {key: novo_mesto, en: Novo Mesto, native: Novo mesto, latn: Novo mesto}
+      - {key: domzale, en: Domžale, native: Domžale, latn: Domžale}
+      - {key: velenje, en: Velenje, native: Velenje, latn: Velenje}
+      - {key: nova_gorica, en: Nova Gorica, native: Nova Gorica, latn: Nova Gorica}
+      - {key: kamnik, en: Kamnik, native: Kamnik, latn: Kamnik}
+      - {key: krsko, en: Krško, native: Krško, latn: Krško}
+      - {key: kocevje, en: Kočevje, native: Kočevje, latn: Kočevje}
+      - {key: ptuj, en: Ptuj, native: Ptuj, latn: Ptuj}
+      - {key: skofja_loka, en: Škofja Loka, native: Škofja Loka, latn: Škofja Loka}
+      - {key: murska_sobota, en: Murska Sobota, native: Murska Sobota, latn: Murska Sobota, alt: [Muraszombat]}
+      - {key: izola, en: Izola, native: Izola, latn: Izola, alt: [Isola]}
+      - {key: slovenj_gradec, en: Slovenj Gradec, native: Slovenj Gradec, latn: Slovenj Gradec}
+      - {key: postojna, en: Postojna, native: Postojna, latn: Postojna}
+    legal_note: Opt-out for legal persons (ZEKom-2 Art. 226(4)); staff addresses the org itself published are usable (Art. 226(6)).
+    notes: Lexicon is distinct from BCMS (otroci, družina, delavnice, prireditve, napovednik).
+
+  AL:
+    code: AL
+    name: {en: Albania, native: Shqipëria}
+    languages: [sq, el]
+    scripts: [Latn]
+    phone_region: AL
+    lexicon_groups: [sq, intl]
+    date_languages: [sq, en]
+    persona_pack: AL
+    freemail_extra: [abissnet.al, albmail.com]
+    shared_institutional_domains: []
+    id_schemes:
+      - {scheme: AL_NIPT, label: NIPT tax / registry number}
+    registry_sources:
+      - key: qkb
+        name: QKB national business centre (commercial and beneficial-owner register)
+        kind: headless
+        url: https://qkb.gov.al/kerko-per-subjekt/
+        gives_persons: true
+        licence: public register; some requests are fee-based
+        refresh: on demand
+        notes: Extracts list administrators and board; a WAF rejects non-browser, non-regional requests.
+      - key: opencorporates_al
+        name: opencorporates.al (historical QKB extract PDFs)
+        kind: bulk
+        url: https://opencorporates.al/
+        gives_persons: true
+        licence: unknown (third party, not OpenCorporates.com)
+      - key: topograph_al
+        name: Topograph register API (beta)
+        kind: per_entity_api
+        url: https://www.topograph.co/countries/al.md
+        gives_persons: true
+        licence: paid (pricing not public)
+    event_portals:
+      - {name: Facebook Events, url: "https://www.facebook.com/events/", exposes: organiser, notes: No ticket portal verified.}
+    channel_priority:
+      by_class:
+        public: [website, facebook, instagram]
+        ngo_club: [facebook, instagram, website]
+        private: [website, instagram, facebook]
+        mixed: [website, instagram, facebook]
+      linkedin: moderate
+      reach_millions: {instagram: 1.35, facebook: 1.30, linkedin: 0.71, tiktok: 1.23}
+      notes: Instagram roughly level with Facebook; IG first for private venues. Social posts often drop ë/ç.
+    egress_hint:
+      region: AL
+      required: true
+      blocked_hosts: [qkb.gov.al, opendata.gov.al]
+      browser_hosts: [qkb.gov.al]
+      tls_hosts: []
+      notes: WAF blocks non-browser, non-regional requests.
+    maps_search_terms:
+      kindergarten: {sq: [kopsht, kopshti i fëmijëve, çerdhe]}
+      primary_school: {sq: [shkollë 9-vjeçare, shkollë fillore]}
+      secondary_school: {sq: [shkollë e mesme, gjimnaz]}
+      library: {sq: [bibliotekë]}
+      museum: {sq: [muze, galeri arti]}
+      cultural_centre: {sq: [qendër kulturore, pallati i kulturës, shtëpia e kulturës]}
+      sports_facility: {sq: [qendër sportive, pallati i sportit, pishinë]}
+      sports_club: {sq: [klub sportiv, klub futbolli, akademi futbolli]}
+      amusement_park: {sq: [park lojërash, lunapark, aquapark]}
+      play_centre: {sq: [këndi i lojërave, kënd lojërash për fëmijë, qendër lojërash]}
+      hotel: {sq: [hotel, resort]}
+      restaurant: {sq: [restorant]}
+      shopping_mall: {sq: [qendër tregtare, mall]}
+      municipality: {sq: [bashkia]}
+      ngo_association: {sq: [shoqatë, organizatë jofitimprurëse, fondacion]}
+      childrens_centre: {sq: [qendër për fëmijë, pallati i fëmijëve]}
+    areas:   # S1 discovery areas, roughly largest first (census population); key is stable
+      - {key: tirane, en: Tirana, native: Tiranë, latn: Tiranë, alt: [Tirana]}
+      - {key: durres, en: Durrës, native: Durrës, latn: Durrës, alt: [Durrësi]}
+      - {key: vlore, en: Vlorë, native: Vlorë, latn: Vlorë, alt: [Vlora]}
+      - {key: elbasan, en: Elbasan, native: Elbasan, latn: Elbasan, alt: [Elbasani]}
+      - {key: shkoder, en: Shkodër, native: Shkodër, latn: Shkodër, alt: [Shkodra]}
+      - {key: fier, en: Fier, native: Fier, latn: Fier, alt: [Fieri]}
+      - {key: korce, en: Korçë, native: Korçë, latn: Korçë, alt: [Korça]}
+      - {key: berat, en: Berat, native: Berat, latn: Berat, alt: [Berati]}
+      - {key: lushnje, en: Lushnjë, native: Lushnjë, latn: Lushnjë, alt: [Lushnja]}
+      - {key: kavaje, en: Kavajë, native: Kavajë, latn: Kavajë, alt: [Kavaja]}
+      - {key: pogradec, en: Pogradec, native: Pogradec, latn: Pogradec}
+      - {key: sarande, en: Sarandë, native: Sarandë, latn: Sarandë, alt: [Saranda]}
+      - {key: gjirokaster, en: Gjirokastër, native: Gjirokastër, latn: Gjirokastër, alt: [Gjirokastra]}
+      - {key: lezhe, en: Lezhë, native: Lezhë, latn: Lezhë, alt: [Lezha]}
+      - {key: kukes, en: Kukës, native: Kukës, latn: Kukës, alt: [Kukësi]}
+      - {key: lac, en: Laç, native: Laç, latn: Laç}
+      - {key: patos, en: Patos, native: Patos, latn: Patos}
+      - {key: kucove, en: Kuçovë, native: Kuçovë, latn: Kuçovë, alt: [Kuçova]}
+    legal_note: Opt-in (Law 124/2024, GDPR-aligned); RED until counsel.
+    notes: Definite/indefinite noun forms (Tirana/Tiranë) matter for name matching; escalate Gheg and ASCII-only posts.
+
+  XK:
+    code: XK
+    name: {en: Kosovo, native: Kosova, native_alt: [Kosovo, Косово]}
+    languages: [sq, sr, tr]
+    scripts: [Latn, Cyrl]
+    phone_region: XK
+    lexicon_groups: [sq, sr_latn, sr_cyrl, ijekavian_cyrl, hr, bs_cnr, ascii_variants, intl]
+    date_languages: [sq, sr, en]
+    persona_pack: XK
+    freemail_extra: []
+    shared_institutional_domains: [rks-gov.net]
+    id_schemes:
+      - {scheme: XK_NUI, label: NUI unique identification number}
+      - {scheme: XK_FISCAL, label: fiscal number}
+    registry_sources:
+      - key: arbk_open_data
+        name: ARBK open data (all, closed, foreign-owned and women-owned businesses; Excel / JSON zip)
+        kind: bulk
+        url: https://arbk.rks-gov.net/
+        gives_persons: false
+        licence: official open data (terms unverified)
+        icps: [play_centre, hotel, restaurant, shopping_mall, kindergarten, ngo_association]
+        notes: Export fields unverified - check whether representatives are included.
+      - key: arbk_detail
+        name: ARBK business detail pages
+        kind: headless
+        url: https://arbk.rks-gov.net/
+        gives_persons: true
+        licence: public register (data the law defines as public)
+        refresh: on demand
+        notes: Representatives (perfaqesuesit) and owners; search behind Cloudflare Turnstile.
+      - key: arbk_atlas
+        name: ARBK Atlas (independent)
+        kind: per_entity_api
+        url: https://arbk.atlas-studio.eu/faq
+        gives_persons: true
+        licence: paid (Starter EUR 15 / Business EUR 49 per month; no resale)
+        notes: 240k+ businesses with owners, representatives and e-mail/phone/web when available.
+    event_portals:
+      - {name: Facebook Events, url: "https://www.facebook.com/events/", exposes: organiser, notes: No ticket portal verified; FB first for institutions.}
+    channel_priority:
+      by_class:
+        public: [website, facebook, instagram]
+        ngo_club: [facebook, website, instagram]
+        private: [website, facebook, instagram]
+        mixed: [website, facebook, instagram]
+      linkedin: very_weak
+      reach_millions: {facebook: 0.855, instagram: 0.682, linkedin: 0.15}
+      notes: LinkedIn is very weak (9% of the population); FB first for institutions.
+    egress_hint:
+      region: EU
+      required: false
+      blocked_hosts: []
+      browser_hosts: [arbk.rks-gov.net]
+      tls_hosts: []
+      notes: The open export downloads directly; detail pages need a browser (Turnstile).
+    maps_search_terms:
+      kindergarten: {sq: [kopsht, çerdhe], sr-Cyrl: [вртић]}
+      primary_school: {sq: [shkollë fillore, shkollë e mesme e ulët], sr-Cyrl: [основна школа]}
+      secondary_school: {sq: [shkollë e mesme, gjimnaz], sr-Cyrl: [гимназија, средња школа]}
+      library: {sq: [bibliotekë], sr-Cyrl: [библиотека]}
+      museum: {sq: [muze, galeri arti], sr-Cyrl: [музеј]}
+      cultural_centre: {sq: [qendër kulturore, shtëpia e kulturës], sr-Cyrl: [дом културе]}
+      sports_facility: {sq: [qendër sportive, pallati i rinisë dhe sporteve, pishinë], sr-Cyrl: [спортски центар]}
+      sports_club: {sq: [klub sportiv, klub futbolli, akademi futbolli], sr-Cyrl: [спортски клуб]}
+      amusement_park: {sq: [park lojërash, lunapark], sr-Cyrl: [забавни парк]}
+      play_centre: {sq: [këndi i lojërave, kënd lojërash për fëmijë], sr-Cyrl: [играоница]}
+      hotel: {sq: [hotel], sr-Cyrl: [хотел]}
+      restaurant: {sq: [restorant], sr-Cyrl: [ресторан]}
+      shopping_mall: {sq: [qendër tregtare, mall], sr-Cyrl: [тржни центар]}
+      municipality: {sq: [komuna], sr-Cyrl: [општина]}
+      ngo_association: {sq: [organizatë joqeveritare, OJQ, shoqatë], sr-Cyrl: [удружење]}
+      childrens_centre: {sq: [qendër për fëmijë], sr-Cyrl: [центар за децу]}
+    areas:   # S1 discovery areas, roughly largest first (census population); key is stable
+      - {key: prishtine, en: Pristina, native: Prishtinë, latn: Prishtinë, alt: [Prishtina, Priština, Приштина]}
+      - {key: prizren, en: Prizren, native: Prizren, latn: Prizren, alt: [Призрен]}
+      - {key: ferizaj, en: Ferizaj, native: Ferizaj, latn: Ferizaj, alt: [Uroševac, Урошевац]}
+      - {key: peje, en: Peja, native: Pejë, latn: Pejë, alt: [Peć, Пећ]}
+      - {key: gjakove, en: Gjakova, native: Gjakovë, latn: Gjakovë, alt: [Đakovica, Ђаковица]}
+      - {key: gjilan, en: Gjilan, native: Gjilan, latn: Gjilan, alt: [Gnjilane, Гњилане]}
+      - {key: mitrovice, en: Mitrovica, native: Mitrovicë, latn: Mitrovicë, alt: [Kosovska Mitrovica, Косовска Митровица]}
+      - {key: podujeve, en: Podujevo, native: Podujevë, latn: Podujevë, alt: [Podujevo, Подујево]}
+      - {key: vushtrri, en: Vushtrri, native: Vushtrri, latn: Vushtrri, alt: [Vučitrn, Вучитрн]}
+      - {key: suhareke, en: Suhareka, native: Suharekë, latn: Suharekë, alt: [Suva Reka, Сува Река]}
+      - {key: rahovec, en: Rahovec, native: Rahovec, latn: Rahovec, alt: [Orahovac, Ораховац]}
+      - {key: drenas, en: Drenas, native: Drenas, latn: Drenas, alt: [Glogovac, Глоговац]}
+      - {key: lipjan, en: Lipjan, native: Lipjan, latn: Lipjan, alt: [Lipljan, Липљан]}
+      - {key: malisheve, en: Malisheva, native: Malishevë, latn: Malishevë, alt: [Mališevo, Малишево]}
+      - {key: kamenice, en: Kamenica, native: Kamenicë, latn: Kamenicë, alt: [Kamenica, Каменица]}
+      - {key: viti, en: Viti, native: Viti, latn: Viti, alt: [Vitina, Витина]}
+      - {key: decan, en: Deçan, native: Deçan, latn: Deçan, alt: [Dečani, Дечани]}
+      - {key: istog, en: Istog, native: Istog, latn: Istog, alt: [Istok, Исток]}
+      - {key: kline, en: Klina, native: Klinë, latn: Klinë, alt: [Klina, Клина]}
+    legal_note: public_source_ok for org-published addresses (Law 06/L-082 Art. 73); objections must be honoured within 8 days.
+    notes: Union BCMS lexicon also applies (Serbian-speaking municipalities); Turkish is official in Prizren.
+
+  BG:
+    code: BG
+    name: {en: Bulgaria, native: България, native_alt: [Balgariya, Bulgaria]}
+    languages: [bg, tr, ru]
+    scripts: [Cyrl, Latn]
+    phone_region: BG
+    lexicon_groups: [bg, bg_latn, ru, intl]
+    date_languages: [bg, en]
+    persona_pack: BG
+    # gmail.bg / gmail.comm / abv.bgna are register typos: not free-mail (free-mail is never SMTP-checked),
+    # so they get the normal MX/verifier path (bizhack.email.lexicons).
+    freemail_extra: [abv.bg, mail.bg, dir.bg, gbg.bg, yahoo.bg, mail.orbitel.bg, mbox.digsys.bg, mbox.contakt.bg]
+    shared_institutional_domains: [edu.mon.bg]
+    id_schemes:
+      - {scheme: BG_EIK, label: ЕИК / UIC = BULSTAT (9 digits; 13 for branches)}
+      - {scheme: BG_NEISPUO, label: "НЕИСПУО code of schools and kindergartens (info-{code}@edu.mon.bg)"}
+      - {scheme: BG_CHITALISHTE_REG, label: Ministry of Culture chitalishte register number}
+      - {scheme: BG_MPES_REG, label: sports-ministry club registration number (e.g. 102-001)}
+    registry_sources:
+      - key: bg_cr_deeds
+        name: Registry Agency Commercial Register + NPO register deed JSON
+        kind: per_entity_api
+        url: https://portal.registryagency.bg/CR/api/Deeds/{EIK}
+        gives_persons: true
+        licence: public register, no login (reuse terms unstated)
+        refresh: on demand (qualified orgs and expired mandates only)
+        icps: [cultural_centre, ngo_association, sports_club, play_centre, hotel, shopping_mall, kindergarten]
+        notes: >-
+          CR_F_7_L managers, CR_F_10a_L representative + Длъжност, CR_F_13g_L / 12d_L boards with
+          mandate expiry, CR_F_6b_L goals (free prefilter), CR_F_5_L seat / phone / e-mail / website.
+          HTTP 429 = throttling (budget 2-3 requests per minute per IP); 200 with an empty body = EIK
+          not registered (15-20% of chitalishta). Never persist CR_F_550* (UBO, home address) or
+          CR_F_15b_L (audit committee). Search: /CR/api/Deeds/Summary?name={q}.
+      - key: chitalishta_map
+        name: Narodni Chitalishta Foundation map API (karta.narodnichitalishta.bg)
+        kind: bulk
+        url: https://karta.narodnichitalishta.bg/api/chitalishta/search?page=0&size=500
+        gives_persons: true
+        licence: not stated - ask the foundation
+        refresh: monthly mirror with diffs
+        icps: [cultural_centre, library]
+        notes: >-
+          3,597 chitalishta: chairman 100%, secretary 98.4%, phone 97.7%, e-mail 96.9% (98.9%
+          free-mail, abv.bg 89.8%); bulstat = EIK. lastUpdatedAt is a fixed import value, so treat the
+          names as a ~2025 snapshot. Information cards (/api/chitalishta/{id}/information-cards,
+          2017-2023) list clubs, workshops and club leaders (free T2 names); '- няма' values are negatives.
+      - key: museum_register
+        name: Ministry of Culture 'Регистър на музеите 2025' (XLSX)
+        kind: bulk
+        url: https://mc.government.bg/wp-content/uploads/2026/01/84233_3255_Register20na20muzeite202025.xlsx
+        gives_persons: true
+        licence: no licence stated
+        icps: [museum]
+        notes: >-
+          480 rows but 176 numbered institutions (branches repeat the parent's contacts). The
+          'Директор' column is 'Name - role' (уредник, главен уредник, екскурзовод, вр. и.д.); 'х'/'x'
+          mark empty cells. E-mail 85.7% free-mail.
+      - key: mpes_sports_clubs
+        name: Ministry of Youth and Sports register of sports clubs (ЗФВС Art. 9(1)1)
+        kind: bulk
+        url: https://registers.mpes.government.bg/registers/r1_clubs
+        gives_persons: true
+        licence: public register
+        icps: [sports_club]
+        notes: 4,503 clubs; POST /xhr_clubs (DataTables, 25 per page); representative name, phone in ~44%, no e-mail.
+      - key: mon_institutions_register
+        name: Ministry of Education register of institutions (ri.mon.bg)
+        kind: headless
+        url: https://ri.mon.bg/home
+        gives_persons: false
+        licence: public by law
+        icps: [kindergarten, primary_school, secondary_school, childrens_centre]
+        notes: Behind a Cloudflare challenge; columns (director name) unverified. 1,829 kindergartens and 2,319 schools (NSI).
+      - key: bulstat_lookup
+        name: BULSTAT public lookup (budget-funded bodies)
+        kind: headless
+        url: https://reports.bulstat.bg/bulstat-ireports/report.jsf?x_rpt=rpt1
+        gives_persons: false
+        licence: public lookup behind a captcha
+        notes: Schools, kindergartens, museums and municipalities live here, not in the Commercial Register.
+      - key: national_tourist_register
+        name: National Tourist Register (hotel categorisation)
+        kind: headless
+        url: https://ntr.tourism.government.bg/CategoryzationAll.nsf/mn.xsp
+        gives_persons: false
+        licence: public register
+        icps: [hotel]
+        notes: IBM Domino XPages with session IDs; 'Семеен хотел' is an official category, not a kids signal.
+    event_portals:
+      - {name: bilet.bg, url: "https://bilet.bg/bg/search/kid-events-10", exposes: organiser, notes: "Event pages embed schema.org Event JSON-LD with organizer (promoter) and venue; organisers can be natural persons."}
+      - {name: programata.bg, url: "https://programata.bg/wp-json/wp/v2/posts?categories=145", exposes: venue, notes: "WordPress REST; kids categories 145/116/101; venue in the title; slugs use ц -> cz."}
+      - {name: grabo.bg kids, url: "https://grabo.bg/sofia/za-decata", exposes: organiser, notes: "Deals site; merchants are play centres, birthday venues and art studios."}
+      - {name: Eventim.bg, url: "https://www.eventim.bg/", exposes: unknown, notes: Timed out from a non-BG host; structure unverified.}
+      - {name: Facebook Events, url: "https://www.facebook.com/events/", exposes: organiser, notes: "The real channel for chitalishta, schools, libraries and municipalities (lowest EU share of online ticket buyers)."}
+    channel_priority:
+      by_class:
+        public: [facebook, website, instagram]
+        ngo_club: [facebook, website, instagram]
+        private: [website, facebook, instagram]
+        mixed: [website, facebook, instagram]
+      by_icp:
+        museum: [website, facebook, instagram]
+        cultural_centre: [facebook, website, instagram]
+        library: [facebook, website, instagram]
+        kindergarten: [facebook, website, instagram]
+        shopping_mall: [website, instagram, facebook]
+        hotel: [website, instagram, facebook]
+      linkedin: moderate
+      reach_millions: {facebook: 3.60, instagram: 1.95, linkedin: 1.60, tiktok: 2.63}
+      notes: >-
+        Facebook-first (reach ~1.85x Instagram). Chitalishta have no websites (60/60 cards empty):
+        treat the FB page as their website. Private kindergartens, museums, malls and hotels: website
+        first. Instagram matters for Sofia, Plovdiv and Varna venues.
+    egress_hint:
+      region: EU
+      required: true
+      blocked_hosts: [data.egov.bg, papagal.bg, companybook.bg, chitalishta.com, bibliobg.com, www.eventim.bg, ticketportal.bg]
+      browser_hosts: [ri.mon.bg, ruo.mon.bg, reports.bulstat.bg, ntr.tourism.government.bg, bg-mamma.com]
+      tls_hosts: [ticketportal.bg]
+      notes: >-
+        Run Bulgarian fetchers from BG or EU egress; Cloudflare-protected Ministry of Education sites
+        need a headless browser. Registry Agency throttles at 2-3 requests per minute per IP. Public
+        Overpass was at capacity: use the Geofabrik bulgaria-latest extract.
+    maps_search_terms:
+      kindergarten: {bg: [детска градина, ясла], bg-Latn: [detska gradina]}
+      primary_school: {bg: [основно училище, средно училище], bg-Latn: [osnovno uchilishte]}
+      secondary_school: {bg: [гимназия, профилирана гимназия, професионална гимназия]}
+      library: {bg: [библиотека, регионална библиотека]}
+      museum: {bg: [музей, художествена галерия], bg-Latn: [museum]}
+      cultural_centre: {bg: [читалище, народно читалище, културен център, дом на културата], bg-Latn: [chitalishte]}
+      sports_facility: {bg: [спортен комплекс, спортна зала, басейн]}
+      sports_club: {bg: [спортен клуб, футболен клуб, детско-юношеска школа]}
+      amusement_park: {bg: [увеселителен парк, аквапарк, лунапарк], bg-Latn: [aquapark]}
+      play_centre: {bg: [детски център, детски клуб, детски парти център, детска занималня], bg-Latn: [kids center, detski tsentar]}
+      hotel: {bg: [хотел, семеен хотел, ваканционен комплекс], bg-Latn: [hotel, resort]}
+      restaurant: {bg: [ресторант, механа], bg-Latn: [restaurant]}
+      shopping_mall: {bg: [мол, търговски център], bg-Latn: [mall]}
+      municipality: {bg: [община, кметство]}
+      ngo_association: {bg: [сдружение, фондация]}
+      childrens_centre: {bg: [център за подкрепа за личностно развитие, общински детски комплекс, ЦПЛР]}
+    areas:   # S1 discovery areas, roughly largest first (census population); key is stable
+      - {key: sofia, en: Sofia, native: София, latn: Sofia}
+      - {key: plovdiv, en: Plovdiv, native: Пловдив, latn: Plovdiv}
+      - {key: varna, en: Varna, native: Варна, latn: Varna}
+      - {key: burgas, en: Burgas, native: Бургас, latn: Burgas}
+      - {key: ruse, en: Ruse, native: Русе, latn: Ruse}
+      - {key: stara_zagora, en: Stara Zagora, native: Стара Загора, latn: Stara Zagora}
+      - {key: pleven, en: Pleven, native: Плевен, latn: Pleven}
+      - {key: sliven, en: Sliven, native: Сливен, latn: Sliven}
+      - {key: dobrich, en: Dobrich, native: Добрич, latn: Dobrich}
+      - {key: shumen, en: Shumen, native: Шумен, latn: Shumen}
+      - {key: pernik, en: Pernik, native: Перник, latn: Pernik}
+      - {key: haskovo, en: Haskovo, native: Хасково, latn: Haskovo}
+      - {key: yambol, en: Yambol, native: Ямбол, latn: Yambol}
+      - {key: pazardzhik, en: Pazardzhik, native: Пазарджик, latn: Pazardzhik}
+      - {key: blagoevgrad, en: Blagoevgrad, native: Благоевград, latn: Blagoevgrad}
+      - {key: veliko_tarnovo, en: Veliko Tarnovo, native: Велико Търново, latn: Veliko Tarnovo}
+      - {key: vratsa, en: Vratsa, native: Враца, latn: Vratsa}
+      - {key: gabrovo, en: Gabrovo, native: Габрово, latn: Gabrovo}
+      - {key: asenovgrad, en: Asenovgrad, native: Асеновград, latn: Asenovgrad}
+      - {key: vidin, en: Vidin, native: Видин, latn: Vidin}
+      - {key: kazanlak, en: Kazanlak, native: Казанлък, latn: Kazanlak}
+      - {key: kyustendil, en: Kyustendil, native: Кюстендил, latn: Kyustendil}
+      - {key: kardzhali, en: Kardzhali, native: Кърджали, latn: Kardzhali}
+      - {key: montana, en: Montana, native: Монтана, latn: Montana}
+    legal_note: >-
+      opt_out_legal_person plus a pre-send check against the KZP register of refusing legal-person
+      addresses; ЗЕТ чл. 6(1) requires unsolicited commercial e-mail to be identifiable as such on arrival.
+    notes: >-
+      Flagship ICP: chitalishta (3,597). Over 85% of public and cultural ICPs reach only the org
+      free-mail tier (abv.bg); treat info-{NEISPUO}@edu.mon.bg as the official school mailbox. Use the
+      Streamlined 2009 romanisation (normalise.bulgarian), never cyrtranslit 'bg' or Unidecode.
+
+  GR:
+    code: GR
+    name: {en: Greece, native: Ελλάδα, native_alt: [Ellada, Hellas]}
+    languages: [el, en]
+    scripts: [Grek, Latn]
+    phone_region: GR
+    lexicon_groups: [el, el_greeklish, intl]
+    date_languages: [el, en]
+    persona_pack: GR
+    freemail_extra: [yahoo.gr, hotmail.gr, outlook.com.gr, windowslive.com, otenet.gr, hol.gr, forthnet.gr,
+      freemail.gr, mail.gr, in.gr, tellas.gr, cyta.gr]
+    shared_institutional_domains: [sch.gr, syzefxis.gov.gr, kep.gov.gr, moj.gov.gr]
+    id_schemes:
+      - {scheme: GR_AFM, label: ΑΦΜ tax number (9 digits; VAT/VIES prefix is EL)}
+      - {scheme: GR_GEMI, label: "ΓΕΜΗ number (arGemi, 9-12 digits)"}
+      - {scheme: GR_MM_SCH_CODE, label: mm.sch.gr school-unit code}
+      - {scheme: GR_DIAVGEIA_UID, label: Diavgeia organisation uid}
+    registry_sources:
+      - key: mm_sch_units
+        name: Κεντρικό Μητρώο Μονάδων (mm.sch.gr) units API
+        kind: bulk
+        url: http://mm.sch.gr/api/units?unit_type=1&state=1&pagesize=500&page=1
+        gives_persons: false
+        licence: MM terms of use v1.0 (no open licence - ask mm@sch.gr)
+        refresh: nightly sync from MySchool
+        icps: [kindergarten, primary_school, secondary_school, library]
+        notes: >-
+          5,538 kindergartens (838 private, 99% with e-mail), 4,465 primaries, 47+10 libraries; e-mail,
+          phone, AFM, lat/lon. /api/workers is 401, so principals are not public. HTTPS fails (legacy
+          renegotiation): use http. Any address listed in MM is an org mailbox (mail@ in 4,784 of 4,785).
+      - key: diavgeia_organizations
+        name: Diavgeia organisations and signers
+        kind: open_data
+        url: https://diavgeia.gov.gr/opendata/organizations.json?status=active
+        gives_persons: true
+        licence: Diavgeia reuse terms (unverified; L.4727/2020)
+        icps: [municipality, cultural_centre, sports_facility, childrens_centre, kindergarten, library, museum]
+        notes: >-
+          5,437 public bodies (336 municipalities; ~305 children's bodies word-anchored, not 697).
+          /organizations/{id}/signers.json names Δήμαρχος, Αντιδήμαρχος, Πρόεδρος Δ.Σ., but active /
+          activeUntil cannot be trusted: keep elected roles only if activeFrom >= 2024-01-01 and the
+          signer signed a decision in the last ~12 months. Portfolios are in /units.json. Exclude
+          COURT and OTHERTYPE categories and orgs with an 'Εκκαθαριστής' signer. odeManagerEmail is a
+          clerk's mailbox (tier D fallback only).
+      - key: diavgeia_search
+        name: Diavgeia full-text decision search (dated qualification evidence)
+        kind: per_entity_api
+        url: https://diavgeia.gov.gr/opendata/search/advanced.json
+        gives_persons: false
+        licence: Diavgeia reuse terms (unverified)
+        notes: search.json ignores q; use advanced.json with q=content:"…" or subject:"…" plus an issueDate range. 'παιδικών χαρών' (playgrounds) is noise.
+      - key: gemi_open_data
+        name: GEMI Open Data API (companies, persons, ΚΑΔ)
+        kind: per_entity_api
+        url: https://opendata-api.businessportal.gr/api/opendata/v1/companies
+        gives_persons: true
+        licence: ODC-BY-1.0 (personal api_key by application; the public test key returns 401)
+        icps: [play_centre, hotel, shopping_mall, childrens_centre, kindergarten, amusement_park, restaurant]
+        notes: >-
+          persons[] with role (Διαχειριστής, Πρόεδρος Δ.Σ., Διευθύνων Σύμβουλος) and dtFrom/dtTo;
+          email, url, objective, activities[] (accept ΚΑΔ 2008 and 2025). Crawl KAD x municipality,
+          200 per page, throttled (~8 requests per minute reported). Fill rates unmeasured until a key.
+          Σωματεία are not in GEMI.
+      - key: eetaa_enarmonisi
+        name: EETAA 'Εναρμόνιση' voucher programme - participating ΚΔΑΠ / daycare structures
+        kind: headless
+        url: https://www.eetaa.gr/
+        gives_persons: false
+        licence: public list (fields unverified)
+        icps: [childrens_centre, kindergarten]
+        notes: Returned 403 to a non-GR host.
+    event_portals:
+      - {name: more.com kids, url: "https://www.more.com/gr-el/tickets/child/", exposes: venue, notes: "321 schema.org Event items (datetime, Place, PostalAddress); detail pages redirect to a Queue-it waiting room - list pages only."}
+      - {name: tickets.in.gr, url: "https://tickets.in.gr/", exposes: venue, notes: Same platform as more.com.}
+      - {name: ticketservices.gr, url: "https://www.ticketservices.gr/", exposes: producer_text, notes: "windows-1253 / ISO-8859-7 pages; text names venue and producer."}
+      - {name: athinorama.gr child, url: "https://www.athinorama.gr/child", exposes: venue, notes: "Harvest /child/theatre/halls/<slug>-<id>/ links (the index 404s)."}
+      - {name: culturenow.gr kids, url: "https://www.culturenow.gr/category/paidi", exposes: unknown, notes: WordPress.}
+      - {name: kidsfun.gr, url: "https://kidsfun.gr/", exposes: organiser, notes: "Play-centre / party-venue directories; /wp-json open."}
+      - {name: mama365.gr activities, url: "https://www.mama365.gr/list/42-drastiriotites.html", exposes: unknown, notes: Editorial.}
+      - {name: Diavgeia decisions, url: "https://diavgeia.gov.gr/opendata/search/advanced.json", exposes: organiser, notes: "Municipal spending on kids' shows / Christmas villages / camps names the body and the supplier."}
+      - {name: Facebook Events, url: "https://www.facebook.com/events/", exposes: organiser, notes: "Municipalities, associations, play centres."}
+    channel_priority:
+      by_class:
+        public: [website, facebook, instagram]
+        ngo_club: [facebook, website, instagram]
+        private: [website, instagram, facebook]
+        mixed: [website, facebook, instagram]
+      by_icp:
+        play_centre: [website, facebook, instagram]
+        childrens_centre: [facebook, website, instagram]
+      linkedin: strong
+      reach_millions: {facebook: 5.10, instagram: 4.60, linkedin: 3.10, tiktok: 4.60}
+      notes: >-
+        Facebook is the main channel for municipalities, associations, schools, ΚΔΑΠ and play centres;
+        Instagram is strong for malls, hotels and theatres. Boards (Δ.Σ.) are announced on Facebook.
+    egress_hint:
+      region: GR
+      required: true
+      blocked_hosts: [culture.gov.gr, hhticket.gr, vrisko.gr, xo.gr, eetaa.gr, www.eetaa.gr, somateia.minsports.gov.gr,
+        gov.gr, allevents.in, ticketmaster.gr, kidsweekend.gr]
+      browser_hosts: [publicity.businessportal.gr, www.more.com]
+      tls_hosts: [mm.sch.gr]
+      notes: >-
+        Many .gr hosts return 403 or time out for non-GR IPs: use GR egress (e.g. an Apify proxy with
+        countryCode=GR) and per-host TLS options (mm.sch.gr needs legacy renegotiation or plain http).
+        Sniff charsets and decode cp1253 / ISO-8859-7 pages.
+    maps_search_terms:
+      kindergarten: {el: [νηπιαγωγείο, παιδικός σταθμός, βρεφονηπιακός σταθμός], el-Latn: [nipiagogeio, paidikos stathmos]}
+      primary_school: {el: [δημοτικό σχολείο], el-Latn: [dimotiko scholeio]}
+      secondary_school: {el: [γυμνάσιο, λύκειο], el-Latn: [gymnasio, lykeio]}
+      library: {el: [βιβλιοθήκη, δημοτική βιβλιοθήκη], el-Latn: [vivliothiki]}
+      museum: {el: [μουσείο, πινακοθήκη], el-Latn: [mouseio, museum]}
+      cultural_centre: {el: [πολιτιστικό κέντρο, πνευματικό κέντρο, πολιτιστικός σύλλογος], el-Latn: [politistiko kentro]}
+      sports_facility: {el: [αθλητικό κέντρο, κολυμβητήριο, γήπεδο], el-Latn: [kolymvitirio]}
+      sports_club: {el: [αθλητικός σύλλογος, ακαδημία ποδοσφαίρου, αθλητική ακαδημία], el-Latn: [athlitikos syllogos]}
+      amusement_park: {el: [λούνα παρκ, υδάτινο πάρκο, θεματικό πάρκο], el-Latn: [luna park, water park]}
+      play_centre: {el: [παιδότοπος, χώρος παιδικών πάρτι], el-Latn: [paidotopos]}
+      hotel: {el: [ξενοδοχείο], el-Latn: [xenodocheio, hotel]}
+      restaurant: {el: [εστιατόριο, ταβέρνα], el-Latn: [estiatorio, taverna]}
+      shopping_mall: {el: [εμπορικό κέντρο], el-Latn: [mall, emporiko kentro]}
+      municipality: {el: [δήμος, δημαρχείο], el-Latn: [dimos]}
+      ngo_association: {el: [σύλλογος, σωματείο, αστική μη κερδοσκοπική εταιρεία], el-Latn: [syllogos]}
+      childrens_centre: {el: [ΚΔΑΠ, κέντρο δημιουργικής απασχόλησης παιδιών], el-Latn: [kdap]}
+    areas:   # S1 discovery areas, roughly largest first (census population); key is stable
+      - {key: athina, en: Athens, native: Αθήνα, latn: Athina}
+      - {key: thessaloniki, en: Thessaloniki, native: Θεσσαλονίκη, latn: Thessaloniki}
+      - {key: peiraias, en: Piraeus, native: Πειραιάς, latn: Peiraias}
+      - {key: patra, en: Patras, native: Πάτρα, latn: Patra}
+      - {key: irakleio, en: Heraklion, native: Ηράκλειο, latn: Irakleio}
+      - {key: larisa, en: Larissa, native: Λάρισα, latn: Larisa}
+      - {key: peristeri, en: Peristeri, native: Περιστέρι, latn: Peristeri}
+      - {key: kallithea, en: Kallithea, native: Καλλιθέα, latn: Kallithea}
+      - {key: acharnes, en: Acharnes, native: Αχαρνές, latn: Acharnes}
+      - {key: volos, en: Volos, native: Βόλος, latn: Volos}
+      - {key: ioannina, en: Ioannina, native: Ιωάννινα, latn: Ioannina}
+      - {key: glyfada, en: Glyfada, native: Γλυφάδα, latn: Glyfada}
+      - {key: chania, en: Chania, native: Χανιά, latn: Chania}
+      - {key: trikala, en: Trikala, native: Τρίκαλα, latn: Trikala}
+      - {key: rodos, en: Rhodes, native: Ρόδος, latn: Rodos}
+      - {key: serres, en: Serres, native: Σέρρες, latn: Serres}
+      - {key: lamia, en: Lamia, native: Λαμία, latn: Lamia}
+      - {key: chalkida, en: Chalcis, native: Χαλκίδα, latn: Chalkida, alt: [Chalkida]}
+      - {key: kalamata, en: Kalamata, native: Καλαμάτα, latn: Kalamata}
+      - {key: alexandroupoli, en: Alexandroupolis, native: Αλεξανδρούπολη, latn: Alexandroupoli}
+      - {key: katerini, en: Katerini, native: Κατερίνη, latn: Katerini}
+      - {key: kavala, en: Kavala, native: Καβάλα, latn: Kavala}
+      - {key: komotini, en: Komotini, native: Κομοτηνή, latn: Komotini}
+      - {key: xanthi, en: Xanthi, native: Ξάνθη, latn: Xanthi}
+    legal_note: >-
+      Consent-sensitive: L.3471/2006 Art. 11 requires prior consent for e-mail marketing to subscribers;
+      whether it covers legal persons is unclear - get local counsel.
+    notes: >-
+      Public-sector ICPs are cheap (mm.sch.gr + Diavgeia); associations have no free representative
+      source. Use ELOT 743 (normalise.greek), never unidecode/anyascii; γκ -> gk everywhere. Every
+      sch.gr subdomain is a school's own host; bare @sch.gr addresses listed in MM are school mailboxes.
+
+  RO:
+    code: RO
+    name: {en: Romania, native: România, native_alt: [Romania]}
+    languages: [ro, hu, de]
+    scripts: [Latn]
+    phone_region: RO
+    lexicon_groups: [ro, hu, intl]
+    date_languages: [ro, hu, en]
+    persona_pack: RO
+    freemail_extra: [yahoo.ro, rdslink.ro, rdsmail.ro, clicknet.ro, k.ro, xnet.ro, home.ro, email.ro, freemail.hu,
+      citromail.hu]
+    shared_institutional_domains: [edu.ro, isjalba.ro, isjolt.ro, isjbuzau.ro, isjneamt.ro, eduhr.ro, scolidb.ro, ismb.ro]
+    id_schemes:
+      - {scheme: RO_CUI, label: CUI / CIF (2-10 digits with check digit; 'RO' prefix for VAT payers)}
+      - {scheme: RO_ONRC_REG, label: ONRC registration number (J40/1116/1991 or the national format)}
+      - {scheme: RO_EUID, label: EUID (ROONRC.<number>)}
+      - {scheme: RO_SIIIR, label: SIIIR school-unit code (10 digits)}
+      - {scheme: RO_NGO_REG, label: Registrul Național ONG number (e.g. 27/B/2020)}
+      - {scheme: RO_ISIL, label: ISIL library code (RO-B-011)}
+    registry_sources:
+      - key: onrc_open_data
+        name: ONRC open data (OD_FIRME, OD_CAEN_AUTORIZAT, OD_STARE_FIRMA, OD_REPREZENTANTI_LEGALI)
+        kind: open_data
+        url: https://data.gov.ro/dataset/firme-04-11-2026
+        gives_persons: true
+        licence: CC BY 4.0
+        refresh: roughly monthly (list snapshots via CKAN package_search organization:onrc)
+        icps: [play_centre, hotel, restaurant, shopping_mall, kindergarten, amusement_park, sports_club, sports_facility]
+        notes: >-
+          '^'-delimited UTF-8 with BOM, joined on COD_INMATRICULARE (no CUI in the representatives
+          file). Legal representatives for 99.6% of active J-registered companies, 0% of the 477k
+          PFA/II/IF (owner name is inside DENUMIRE). Drop DATA_NASTERE / birthplace and 13-digit CNPs in
+          the CUI column at ingest. ~0.3% of administrators are companies. Authorised CAEN codes overcount.
+      - key: anaf_v9
+        name: ANAF PlatitorTvaRest v9 (per-CUI refresh)
+        kind: per_entity_api
+        url: https://webservicesp.anaf.ro/api/PlatitorTvaRest/v9/tva
+        gives_persons: false
+        licence: free public web service
+        refresh: on demand (batches of up to 100 CUIs, ~1 request per second)
+        notes: denumire, adresa, telefon, cod_CAEN, status; works for public institutions (e.g. school CUI 4905584). No persons, no e-mail.
+      - key: mf_taxpayers
+        name: Ministry of Finance 'Date de identificare plătitori' (all taxpayers incl. NGOs and institutions)
+        kind: open_data
+        url: https://data.gov.ro/dataset/date_de_identificare_platitori_actualizate_iunie_2026
+        gives_persons: false
+        licence: CC BY 4.0
+        icps: [ngo_association, cultural_centre, sports_club, municipality, childrens_centre]
+        notes: >-
+          Bridge from NGO / institution name to CIF and phone. June files are Windows-1250, July update
+          files UTF-8: detect encoding per file. Only ~43% of phones are usable (placeholders, short
+          numbers): count only libphonenumber-valid ones.
+      - key: mf_financials
+        name: Ministry of Finance 'Situații financiare 2025' (WEB_UU, WEB_BL_BS_SL, WEB_ONG)
+        kind: open_data
+        url: https://data.gov.ro/dataset/situatii_financiare_2025
+        gives_persons: false
+        licence: CC BY 4.0
+        notes: Main CAEN (no version flag, leading zeros dropped), employees, revenue; WEB_ONG adds CAENO for 61,367 NGOs. Comma-delimited, CUI only.
+      - key: siiir_school_network
+        name: Ministry of Education 'Rețea școlară 2025-2026' (SIIIR)
+        kind: open_data
+        url: https://data.gov.ro/dataset/retea-scolara-2025-2026
+        gives_persons: false
+        licence: CC BY 4.0
+        icps: [kindergarten, primary_school, secondary_school, childrens_centre, sports_club]
+        notes: >-
+          18,022 units (7,067 PJ with CIF and e-mail; ~185 PJ are not schools - filter on Tip unitate);
+          no director, no website. Palatul copiilor 42 PJ, Clubul copiilor 48 PJ. Directors change on
+          2027-01-01 (competition results 9 Dec 2026): re-verify after January 2027.
+      - key: ngo_register
+        name: Registrul Național ONG (Ministry of Justice)
+        kind: open_data
+        url: https://data.gov.ro/dataset/registrul-national-ong-2026
+        gives_persons: false
+        licence: CC BY 4.0
+        refresh: stale since 06.07.2026
+        icps: [ngo_association, sports_club]
+        notes: >-
+          129,052 associations + 21,258 foundations; 'Scopul initial' + modifications = free-text
+          prefilter (18.3k mention children). No CIF, persons, e-mail or web; blank status is not
+          'active'; cedilla-heavy text with '_x000D_' artefacts.
+      - key: inp_museums
+        name: INP / cIMeC 'Muzeele din România' (+ 2017 CSV with directors)
+        kind: open_data
+        url: https://data.gov.ro/dataset/ghidul-muzeelor-din-romania
+        gives_persons: true
+        licence: uk-ogl (current XML); 2017 CSV stale
+        icps: [museum]
+        notes: 1,117 museums with URL (692); only the 2017 CSV has director (539) and e-mail (506).
+      - key: casidro_libraries
+        name: National Library CASIDRo library list
+        kind: open_data
+        url: https://data.gov.ro/dataset/lista-bibliotecilor-inregistrate-in-baza-de-date-casidro
+        gives_persons: true
+        licence: CC BY 4.0
+        refresh: snapshot 03.12.2021
+        icps: [library]
+        notes: 4,167 libraries; DIRECTOR (1,319), persoana_contact (3,388), e-mail (2,182; ~80% free-mail).
+      - key: ancpi_uat
+        name: ANCPI administrative units (UAT) API dataset
+        kind: open_data
+        url: https://data.gov.ro/dataset/unitati-administrativ-teritoriale-api
+        gives_persons: false
+        licence: data.gov.ro terms
+        icps: [municipality]
+        notes: About 3,181 units; mayors serve 2024-2028 (some county councils publish mayor tables).
+      - key: ani_declarations
+        name: ANI asset-declaration portal (heads of public institutions)
+        kind: headless
+        url: https://declaratii.integritate.eu/
+        gives_persons: true
+        licence: public under Law 176/2010
+        icps: [primary_school, secondary_school, museum, library, kindergarten]
+        notes: Searchable by institution; a usable director-name source for public bodies.
+    event_portals:
+      - {name: zilesinopti.ro Junior, url: "https://zilesinopti.ro/evenimente-copii/", exposes: venue, notes: "JSON-LD Event with location Place (organizer null); location.url is zilesinopti's own page; geo can be ~70 km off; robots blocks AI indexers - crawl politely."}
+      - {name: iabilet.ro kids, url: "https://www.iabilet.ro/bilete-spectacole-pentru-copii/", exposes: venue, notes: "JSON-LD venue, no organiser; venue names are space-padded."}
+      - {name: bilete.ro kids, url: "https://bilete.ro/categorii/pentru-copii/", exposes: producer_text, notes: "Producer in the description text ('Powered by …')."}
+      - {name: entertix.ro kids, url: "https://www.entertix.ro/tag/76/evenimente-pentru-copii.html", exposes: unknown, notes: myticket.ro redirects here.}
+      - {name: ticketstore.ro kids, url: "https://ticketstore.ro/ro/categorie/pentru-copii", exposes: venue, notes: Venue pages such as /ro/sala/palatul-national-al-copiilor.}
+      - {name: Facebook Events, url: "https://www.facebook.com/events/", exposes: organiser, notes: "Main channel for cămine culturale, schools, libraries and NGOs."}
+    channel_priority:
+      by_class:
+        public: [website, facebook, instagram]
+        ngo_club: [facebook, website, instagram]
+        private: [website, facebook, instagram]
+        mixed: [website, facebook, instagram]
+      by_icp:
+        play_centre: [website, instagram, facebook]
+        shopping_mall: [website, instagram, facebook]
+        hotel: [website, instagram, facebook]
+      linkedin: strong
+      reach_millions: {facebook: 10.3, instagram: 6.00, linkedin: 5.30, tiktok: 8.71}
+      notes: >-
+        Facebook is the main organisational channel; Instagram matters for play centres, malls and
+        hotels. LinkedIn X-ray is worthwhile for malls, hotels and corporate T2 (28% of the population).
+        Yahoo, not Gmail, dominates public-sector free-mail.
+    egress_hint:
+      region: EU
+      required: false
+      blocked_hosts: [www.eventim.ro]
+      browser_hosts: [sport.gov.ro, turism.gov.ro, prezenta.roaep.ro]
+      tls_hosts: []
+      notes: >-
+        data.gov.ro CKAN is open and fast (range requests return the full file). gov.ro sites serve a
+        JS 'Verifying your browser' 503 and roaep returns HTTP 418: headless browser or regional IP.
+    maps_search_terms:
+      kindergarten: {ro: [grădiniță, creșă, grădiniță privată], hu: [óvoda, bölcsőde]}
+      primary_school: {ro: [școală gimnazială, școală primară], hu: [általános iskola]}
+      secondary_school: {ro: [liceu, colegiu național], hu: [gimnázium, középiskola]}
+      library: {ro: [bibliotecă, bibliotecă județeană], hu: [könyvtár]}
+      museum: {ro: [muzeu, galerie de artă], hu: [múzeum]}
+      cultural_centre: {ro: [casă de cultură, cămin cultural, centru cultural], hu: [művelődési ház, kultúrház]}
+      sports_facility: {ro: [bază sportivă, complex sportiv, sală de sport, bazin de înot], hu: [sportcsarnok, uszoda]}
+      sports_club: {ro: [club sportiv, academie de fotbal], hu: [sportegyesület]}
+      amusement_park: {ro: [parc de distracții, aquapark, parc tematic], hu: [vidámpark]}
+      play_centre: {ro: [loc de joacă, centru de joacă, loc de joacă interior], hu: [játszóház]}
+      hotel: {ro: [hotel], hu: [szálloda]}
+      restaurant: {ro: [restaurant], hu: [étterem]}
+      shopping_mall: {ro: [centru comercial, mall], hu: [bevásárlóközpont]}
+      municipality: {ro: [primărie, consiliul județean], hu: [polgármesteri hivatal]}
+      ngo_association: {ro: [asociație, fundație, ONG], hu: [egyesület, alapítvány]}
+      childrens_centre: {ro: [palatul copiilor, clubul copiilor]}
+    areas:   # S1 discovery areas, roughly largest first (census population); key is stable
+      - {key: bucuresti, en: Bucharest, native: București, latn: București}
+      - {key: cluj_napoca, en: Cluj-Napoca, native: Cluj-Napoca, latn: Cluj-Napoca, alt: [Kolozsvár, Klausenburg]}
+      - {key: timisoara, en: Timișoara, native: Timișoara, latn: Timișoara, alt: [Temesvár, Temeswar]}
+      - {key: iasi, en: Iași, native: Iași, latn: Iași}
+      - {key: constanta, en: Constanța, native: Constanța, latn: Constanța}
+      - {key: craiova, en: Craiova, native: Craiova, latn: Craiova}
+      - {key: brasov, en: Brașov, native: Brașov, latn: Brașov, alt: [Brassó, Kronstadt]}
+      - {key: galati, en: Galați, native: Galați, latn: Galați}
+      - {key: ploiesti, en: Ploiești, native: Ploiești, latn: Ploiești}
+      - {key: oradea, en: Oradea, native: Oradea, latn: Oradea, alt: [Nagyvárad, Großwardein]}
+      - {key: braila, en: Brăila, native: Brăila, latn: Brăila}
+      - {key: arad, en: Arad, native: Arad, latn: Arad}
+      - {key: pitesti, en: Pitești, native: Pitești, latn: Pitești}
+      - {key: sibiu, en: Sibiu, native: Sibiu, latn: Sibiu, alt: [Nagyszeben, Hermannstadt]}
+      - {key: bacau, en: Bacău, native: Bacău, latn: Bacău}
+      - {key: targu_mures, en: Târgu Mureș, native: Târgu Mureș, latn: Târgu Mureș, alt: [Marosvásárhely, Neumarkt am Mieresch]}
+      - {key: baia_mare, en: Baia Mare, native: Baia Mare, latn: Baia Mare, alt: [Nagybánya]}
+      - {key: buzau, en: Buzău, native: Buzău, latn: Buzău}
+      - {key: botosani, en: Botoșani, native: Botoșani, latn: Botoșani}
+      - {key: satu_mare, en: Satu Mare, native: Satu Mare, latn: Satu Mare, alt: [Szatmárnémeti, Sathmar]}
+      - {key: ramnicu_valcea, en: Râmnicu Vâlcea, native: Râmnicu Vâlcea, latn: Râmnicu Vâlcea}
+      - {key: suceava, en: Suceava, native: Suceava, latn: Suceava}
+      - {key: piatra_neamt, en: Piatra Neamț, native: Piatra Neamț, latn: Piatra Neamț}
+      - {key: drobeta_turnu_severin, en: Drobeta-Turnu Severin, native: Drobeta-Turnu Severin, latn: Drobeta-Turnu Severin}
+    legal_note: >-
+      Law 506/2004 Art. 12 requires prior express consent for unsolicited commercial e-mail and extends
+      it to legal-person subscribers (Art. 12(4)): cold e-mail is risky on paper; ANSPDCP has fined senders.
+    notes: >-
+      The richest free bulk data in the region (four CUI-keyed joins). Normalise ș/ț (comma-below,
+      cedilla, decomposed, cp1250 and UTF-8 mojibake) with normalise.romanian; surnames are not gendered.
+      CAEN Rev.2 / Rev.3 dual coding: key on (code, version).

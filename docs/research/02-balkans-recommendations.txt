@@ -1,0 +1,370 @@
+====================================================================================================
+## balkans-data-sources
+-- RECOMMENDATION: Build discovery registry-first and map-second, and get decision-maker names from statutory-representative data. Do not lead with LinkedIn.
+
+1. ORG UNIVERSE, by ICP class:
+(a) Public or regulated institutions (schools, kindergartens, museums, cultural centres, libraries, NGOs and sports clubs). Start from official lists:
+- HR: Ministry of Science, Education and Youth school and kindergarten files; the museum register (upisnik.mdc.hr); Registar udruga (daily open data with e-mail, web, goals, target groups and representatives).
+- RS: APR Open Data API /ngo and /companies; the Ministry of Culture institution datasets; the connected-schools XLSX.
+- SI: OPSI PRS list plus the youth-NGO register.
+- XK: the ARBK open export.
+- ME, BA, MK, AL: register web search or Topograph.
+These lists are free, legally reusable (except the ME NGO list and OpenSanctions, which are non-commercial), and come with registry IDs.
+
+(b) Private venues the registers cannot identify by type (malls, hotels, restaurants, play centres, private kindergartens). Pull the business register by activity code (RS APR API, HR Sudreg API, SI OPSI) and union it with the free POI layers (Overture, Foursquare OS, OSM). Use Google Places Enterprise or the Apify Google Maps scraper only as a gap filler for candidates that still lack a website or social link. At 50k orgs per month, gap-filling 10–20% costs roughly $40–400 rather than thousands.
+
+2. ENTITY RESOLUTION. Use registry IDs (PIB/MB, OIB, matična številka, NUI, NIPT, EMBS) as golden keys. Match POI and web records by normalised name (Cyrillic and Latin transliteration), address, phone and website domain.
+
+3. QUALIFICATION. Run a cheap LLM pre-screen on registry text where it exists (HR association goals and target groups; RS /ngo areas of activity). In HR, 24k of 43k active associations already mention children, family or youth. Then crawl the website and Overture/Meta-derived Facebook links and evaluate on that content.
+
+4. FREE DIRECTOR NAMES. The statutory representative (direktor, ravnatelj, predsjednik) is the decision-maker for most public institutions and NGOs.
+- Bulk and free: HR associations (Osobe table), HR schools (principal names), the SI ePRS person view.
+- One lookup per entity: RS APR search, the HR sudreg web search (headless), ME IRMS (reCAPTCHA), BA APEX registers, ARBK, QKB.
+- Low-cost bulk: the APR Business package (about EUR 768 per year, if reports include representatives), Fininfo or CompanyWall (HR, EUR 375–1,180 per year), Bizi.si (SI), the Topograph API (verification).
+Look up registers only for orgs that have already qualified, which keeps it to 1–5k lookups per month.
+
+5. WORK E-MAIL. Combine four inputs:
+- official or registry e-mails (HR Sudreg email_adrese; mandatory registered e-mail in RS and ME; school, kindergarten and NGO files);
+- e-mails crawled from websites;
+- name-pattern guesses on the org's domain;
+- SMTP or vendor verification.
+Use LinkedIn or people-data vendors only for functional roles (m
+-- DESIGN IMPLICATIONS:
+   - Organisation table key: (country, id_scheme, id_value), for example RS:MB/PIB, HR:OIB/MBS, SI:matična, XK:NUI, AL:NIPT, MK:EMBS, BA:MBS/JIB. Keep per-field provenance (source, fetched_at, licence) so non-commercial sources (OpenSanctions, the ME NGO list) can be excluded from outreach.
+   - Person table: store only name, role/function, organisation link, source URL and retrieval date. Do NOT persist personal IDs or home addresses that registry scrapers return (OIB, JMBG, address), for GDPR (HR, SI) and the GDPR-modelled laws elsewhere.
+   - Source adapters, one per country and source, with three access modes: bulk (HR Registar udruga daily CSV, RS APR monthly API, SI OPSI every two weeks, XK ARBK export, HR Sudreg per-table snapshots), per-entity API (HR detalji_subjekta at 6 requests/min, SI restPrsInfo, Topograph) and headless scraping (HR sudreg APEX, BA APEX, ME IRMS with reCAPTCHA, XK Turnstile, AL QKB behind a WAF).
+   - Network: several government hosts refused or blocked my non-regional host (gov.me, data.gov.me, crm.com.mk, opendata.geosrbija.rs, openapi.apr.gov.rs, qkb.gov.al). Run fetchers from EU or Balkan egress, and add retries with backoff.
+   - TLS: openapi.apr.gov.rs served an incomplete certificate chain. Ship the intermediate CA bundle; do not use verify=False.
+   - Activity-code mapping layer (NACE Rev.2, KD 2010 in RS, NKD 2007/2025 in HR, SKD in SI) per ICP. Examples: 85.10 pre-primary, 85.20 primary, 91.02 museums, 91.01 libraries, 93.12 sports clubs, 93.21/93.29 amusement and recreation, 90.04 arts facilities, 55.10 hotels, 56.10 restaurants, 68.20 renting (malls), 94.99 associations. Watch for the NACE 2.1 code changes in HR and SI.
+   - Normalisation: transliterate between Serbian Cyrillic and Latin (and Macedonian Cyrillic); fold diacritics (č, ć, š, ž, đ, ë, ç); strip legal-form suffixes (d.o.o., d.d., j.p., ustanova, udruga/udruženje, sh.p.k., SH.A., L.L.C.).
+   - Match POI to registry with fuzzy name plus municipality, then confirm with phone or website domain. Overture's Meta-derived socials give Facebook URLs; Foursquare has instagram/facebook_id. Use both to seed social cross-matching before any paid scraping.
+   - Cost control: pay for Google Places Enterprise fields (website and phone) only after the free layers. Use the free IDs-only Text Search to check existence, and Enterprise details only for qualified candidates.
+   - Refresh cadence: HR associations and Sudreg daily; SI PRS every two weeks; RS APR monthly; ME, BA and AL on demand per lead. Store snapshots for diffs to catch director changes.
+-- ARTIFACTS: PER-COUNTRY SOURCE TABLE (country: register / directors? / access / cost; key sector lists)
+
+RS
+- APR company register: directors yes.
+  - Free per-entity web search: pretraga2.apr.gov.rs/unifiedentitysearch.
+  - Free bulk API without persons: openapi.apr.gov.rs/api/opendata/{companies, ngo, companies/financial-statements}.
+  - Paid packages: 30k / 60k / 90k RSD per year.
+  - Data-on-request: up to 45 RSD per entity.
+- Sector lists:
+  - Ministry of Culture data.gov.rs sets: museums and galleries, cultural centres, libraries, theatres, cinemas.
+  - Connected schools XLSX (1,843 school buildings).
+  - Ministry of Education digital publication: publikacija.mpn.gov.rs.
+  - APR registers of cultural institutions and of sports associations.
+
+HR
+- Sudreg open API: no persons; includes e-mails and NKD activity; OAuth2; daily; detalji_subjekta at 6 requests/min.
+- sudreg.pravosudje.hr web search: persons yes; APEX, needs a headless browser.
+- Registar udruga open data: daily, persons yes.
+- Sector lists: Ministry of Science, Education and Youth primary schools (with principal name), secondary schools, kindergartens; upisnik.mdc.hr museums; county Registar sportskih djelatnosti.
+- Paid: Fininfo, CompanyWall, FINA Info.BIZ.
+
+ME
+- CRPS on the Tax Administration IRMS portal: authorised persons probably shown; reCAPTCHA; no bulk.
+- New registration law, applicable from 2026: mandatory e-registration and an official company e-mail.
+- NGO list on data.gov.me: cc-nc licence.
+- Gazette notices name founders and directors.
+
+BA
+- Registers: bizreg.pravosudje.ba (FBiH, APEX), bizreg.esrpska.com (RS/APIF), bizreg.osbd.ba (Brčko; daily export reported).
+- Managers and founders: yes.
+- Bulk: OpenSanctions, CC BY-NC.
+
+MK
+- crm.com.mk: free basic profile; officers probably paid; no API.
+- data.gov.mk: municipal school, kindergarten and sports lists only (CC0).
+
+SI
+- AJPES ePRS: free login, person search.
+- OPSI list: CC BY 4.0, every two weeks, no persons.
+- Paid: FTP monthly database and restPrsInfo.
+- Bizi.si API: EUR 69–138 per month.
+- Sector: youth-NGO register on podatki.gov.si; municipal school and society lists.
+
+AL
+- qkb.gov.al: administrators in extracts; WAF; one entity at a time; opencorporates.al mirror of extracts.
+
+XK
+- arbk.rks-gov.net: open Excel/JSON export of all businesses; representatives on detail pages; Turnstile.
+- ARBK Atlas: EUR 15–49 per month, API on Enterprise.
+
+MEASURED HR OPEN-DATA STATS (2026-11-25)
+- Registar udruga:
+  - 71,426 associations, 42,882 active.
+  - Active with e-mail: 14,030; with web: 1,384.
+  - Active mentioning children, family or youth (djec/dijete/obitelj/mlad): 24,359.
+  - Osobe table: 200,493 rows; 'osoba ovlaštena za zastupanje': 126,271.
+- Primary schools: 926 rows; 910 with principal name, 924 with e-mail, 559 with web.
+- Kindergartens: 885 rows; 883 with e-mail, 880 with phone.
+
+OSM OVERPASS COUNTS (2026-11-25), total / with website
+- Kindergartens: RS 702/182, HR 900/542, SI 480/144, BA 206/35, ME 71/10.
+- Museums: RS 285/91, HR 364/171, SI 362/179, BA 142/24, ME 47/16.
+- Malls (total / website / phone): RS 185/29/15, HR 179/59/29, SI 138/29/18, BA 167/23/24, ME 20/4/4.
+- Libraries: RS 197/54, HR 221/73, SI 174/92, BA 88/8, ME 16/2.
+
+OVERTURE FILL-RATE QUERY (DuckDB; not run here because DuckDB was not installed)
+INSTALL httpfs; LOAD httpfs; SET s3_region='us-west-2';
+SELECT addresses[1].country AS cc, basic_category, count(*) n, count(websites) w, count(socials) s, count(phones) p, count(emails) e
+FROM read_parquet('s3://overturemaps-us-west-2/release/<LATEST>/theme=places/type=place/*', hive_partitioning=1)
+WHERE bbox.xmin BETWEEN 13.3 AND 23.1 AND bbox.ymin BETWEEN 39.6 AND 46.9
+  AND addresses[1].country IN ('RS','HR','ME','BA','MK','SI','AL','XK')
+GROUP BY ALL ORDER BY cc, n DESC;
+Run the same against the Foursquare OS Places parquet using tel, website, email, facebook_id and instagram.
+
+ICP TO NACE STARTER MAP
+- 85.10 pre-primary education
+- 85.20 primary education
+- 85.31 general secondary education
+- 91.01 libraries and archives
+- 91.02 museums
+- 90.04 operation of arts facilities (cultural centres)
+- 93.11 sports facilities
+- 93.12 sports clubs
+- 93.21 amusement and theme parks
+- 93.29 other recreation (play centres)
+- 55.10 hotels
+- 56.10 restaurants
+- 68.20 renting and operating of own or leased real estate (shopping malls)
+- 84.11 general public administration (municipalities)
+- 94.99 other membership organisations (NGOs)
+Confirm against the national code versions: KD 2010, NKD 2007/2025, SKD 2008/2025.
+
+ACCESS NOTES
+- Unreachable or blocked from my host: gov.me, data.gov.me, crps.me, crm.com.mk, opendata.geosrbija.rs, openapi.apr.gov.rs (certificate-chain error), qkb.gov.al and opendata.gov.al (WAF).
+- The web-search budget ran out mid-task. Google Maps Balkan completeness and the MK and AL details remain partly unverified.
+-- VERIFY holds: True
+  [corrected] Montenegro's new Law on Registration of Business and Other Entities (Sl. list CG 92/25) applies from 1 Jan 2026, with mandatory e-registration and an official e-mail; existing companies had to harmonise by 15 June 2026. => The new Companies Act and Registration Act both entered into force on 1 Jan 2026, and registration is exclusively online. The harmonisation deadline for articles of association was 1 April 2026 (BDK) or 31 March 2026 (CMS), not 15 June. 30 June 2026 was only the gender-quota deadline for public joint-stock companies. Neither source mentions the mandatory official e-mail or the 
+  [corrected] Apify compass/crawler-google-places costs from $1.50 per 1k places. => $1.50/1k is only the GOLD-tier price. 'place-scraped' costs per 1k: FREE $4, BRONZE $3, SILVER $2, GOLD $1.50, PLATINUM $1.26, DIAMOND $0.756. Add-ons per 1k on FREE/BRONZE: filter $1, extra place details $2, company contacts $2. Business leads and e-mail verification cost $0.10 each on FREE but $0.005 and $0.004 on BRONZE. Social-profile enrichment costs $0.10 each on FREE vs 
+  [corrected] Apify studio-amba/sudreg-scraper costs about $1.20 per 1k results. => $2.00/1k on FREE and BRONZE, $1.50 on SILVER, $1.20 on GOLD and above, plus $0.005 per actor start. Usage is tiny (1 user in the last 30 days, 205 runs in total), so expect a maintenance and reliability risk.
+  [unverifiable] The Montenegro NGO list on data.gov.me carries a non-commercial (cc-nc) licence. => data.gov.me refused connections from this host as well, so the licence could not be checked.
+  confirmed: 14 / 18
+-- MISSED:
+  * Serbia: e-mail direct advertising needs PRIOR CONSENT (Zakon o elektronskim komunikacijama, Sl. glasnik RS 35/2023, Art. 148), with no carve-out for legal persons: Serbia is the FIRST market. Art. 148 allows e-mail 'radi neposrednog oglašavanja' only with the recipient's prior consent and makes no B2B exception. The Law on Advertising (Sl. glasnik RS 6/2016) Art. 63 requires consent only for natural persons and exempts 'poslovna komunikacija' with professionals, so the two laws conflict. Cold e-mail outreach 
+  * Croatia: B2B exemption in ZEK Art. 50(4) (NN 76/22): Art. 50(1) requires prior consent for e-mail direct marketing, but Art. 50(4) says paragraphs 1 and 2 do not apply to communications sent to legal persons. Art. 50(3) still requires a true sender identity and a free opt-out address. HR is the cleanest country for B2B e-mail. However, a named person's address (ime.prezime@ or the president's gmail) 
+  * Bosnia and Herzegovina: new GDPR-style Law on Personal Data Protection (Sl. glasnik BiH 12/2025): It enters into force 8 days after publication and applies 210 days later (Art. 120), so it is now in effect; the exact date is unverified. Art. 23 gives an absolute right to object to direct marketing and requires telling the data subject about it at the latest at the first communication. Outreach templates must carry this notice.
+  * Croatia: Registar proračunskih i izvanproračunskih korisnika (Ministry of Finance, Otvorena dozvola, updated Jul 2026): These four XLSX tables list every state-budget and local-government budget user. In practice that is the full universe of public schools, kindergartens, museums, libraries, cultural centres and municipalities, keyed by registry IDs. It is a better seed for HR public-institution ICPs than OSM or Google.
+  * Croatia: NSK 'Upisnik knjižnica RH' and 'Adresar narodnih knjižnica' (data.gov.hr): These are official library lists from the National and University Library and fill the library ICP for HR. Their licence field is empty on CKAN, so check it before use.
+  * Free-mail prevalence and missing websites among HR associations (measured): Among active associations, 80% of e-mails are free-mail (mostly gmail.com) and only 3.2% list a website. A 'verified work e-mail on the org domain' is impossible for most NGOs and sports clubs, and website-based qualification fails for them. Qualify them on registry text plus Facebook or Instagram. Treat the registry e-mail as an org contact, and t
+  * Google Text Search (New) returns at most 60 results per query (20 per page): Covering a whole country exhaustively means tiling categorical queries with locationRestriction rectangles, so cost scales with the number of tiles, not the number of orgs. This supports using Google only as a targeted gap filler, as recommended.
+  * LLM qualification cost via OpenRouter (live price list): The research gave no model prices. Current per-1M-token input/output prices: google/gemini-2.5-flash-lite $0.10/$0.40; openai/gpt-5-nano $0.05/$0.40 ($0.025/$0.20 batch); qwen/qwen3.7-flash $0.03/$0.13; mistral-small-3.2-24b $0.075/$0.20; deepseek-chat-v3.1 $0.25/$0.95. At 50k orgs × about 10k tokens that is roughly $15–50 per month. LLM cost is ne
+  * E-privacy and direct-marketing rules for SI, ME, MK, AL and XK are not covered: The research never checked opt-in or opt-out rules in these countries. I could not verify them either (PISRS, uradni-list and data.gov.me were unreachable, and the web-search budget was exhausted). Each must be checked before the outreach module goes live in that country; a per-country consent policy table should be a design input.
+  * Low-usage scraper actors are a fragility: The HR sudreg Apify actor shows 1 user in 30 days. For production, plan your own Playwright adapter (the APEX app needs a headless browser anyway) and use the actor only as a quick start.
+-- REVISED: Keep the core design. Build discovery registry-first and map-second, take decision-maker names from statutory-representative data, and look registers up only for orgs that have already qualified. The key data claims check out:
+- HR Registar udruga persons file: 42.8k of 42.9k active associations have a named representative.
+- HR principals file.
+- RS APR open API without persons.
+- Sudreg API without persons.
+- SI OPSI without persons.
+- OpenSanctions is NC-licensed.
+- Google prices are as stated.
+
+Make five changes.
+
+(1) Add a per-country COMPLIANCE/CHANNEL policy layer before any outreach, and treat it as a hard gate in the CRM:
+- HR: B2B e-mail to legal persons is exempt from consent under ZEK Art. 50(4). Named individuals still need a GDPR legitimate-interest assessment, an Art. 14 notice and opt-out handling.
+- RS (first market): ZEK 2023 Art. 148 requires PRIOR CONSENT for e-mail direct advertising with no legal-person carve-out, and it conflicts with the B2B exemption in Advertising Law Art. 63. Get a Serbian legal opinion. Until then, use consent-light channels in RS (phone or LinkedIn InMail to the identified director, or a first-touch e-mail framed as a non-advertising partnership enquiry, reviewed by counsel) and keep full cold-sequence automation for HR first.
+- BA: the new data-protection law (Sl. glasnik BiH 12/2025) requires a right-to-object notice at the first contact.
+- SI, ME, MK, AL, XK: unverified; research these before enabling.
+
+(2) Re-scope 'verified work e-mail' by segment. For NGOs and sports clubs, expect generic or free-mail addresses: 80% of HR association e-mails are free-mail and 3% have websites. Qualify them on registry text plus Facebook or Instagram, not websites. Deliver 'named representative + org e-mail + phone' rather than a domain-verified personal e-mail. Use name-pattern guessing plus SMTP verification only for orgs that have their own domain, such as schools (skole.hr), museums, malls and hotels.
+
+(3) Seed the public-institution universe in HR from the Ministry of Finance budget-users register plus the school, kindergarten, museum (MDC) and library (NSK) lists. In RS, use the Ministry of Culture datasets plus APR /ngo and /companies filtered by activity code. The RS kindergarten universe must come from APR activity code 85.10 plus POI layers, because no national list exists.
+
+(4) Correct the cost model:
+- On a realistic Apify plan, the Google Maps scraper costs about $3–4 per 1k places plus about $1–2 per 1k for f
+====================================================================================================
+## balkans-compliance-outreach
+-- RECOMMENDATION: 1) Run outreach through a per-country rules engine, not one global policy. Email tiers based on the statutes:
+- GREEN (B2B opt-out): Croatia (ZEK Art. 50(4) exempts communications to legal persons), Slovenia (ZEKom-2 Art. 226(4) and (6): staff addresses the org publishes itself are usable) and Kosovo (LPPD Art. 73: name and email from public sources allowed without consent, objection honoured within 8 days).
+- AMBER (conflicting or unverified B2B rule): North Macedonia and BiH.
+- RED (consent rules with no confirmed B2B carve-out): Serbia (E-Commerce Act Art. 8, Advertising Act Arts. 62-63, Electronic Communications Act fines of RSD 0.5-2M), Montenegro (Electronic Trade Law consent rule; old PDPL requires consent for marketing until the new law applies on 19 Mar 2027) and Albania (explicit consent for electronic marketing).
+
+2) Serbia is your first market but the strictest on paper. Before sending any automated cold email there, get a short memo from Serbian counsel on whether Art. 8 and the Advertising Act cover email to legal persons and their named staff. I found no enforcement record either way. Meanwhile, the RED-market first touch should be:
+- a phone call to the org's published landline, which is not a consumer number (still check 'Ne zovi' for mobiles);
+- a manual, individually written LinkedIn message;
+- the org's website contact form or Facebook/Instagram page inbox;
+- a single individually written email to the org's published generic address, sent only after counsel sign-off.
+Only add a person to automated sequences after they reply or opt in.
+
+3) Discover orgs in reverse from events wherever possible. Use Ulaznice.hr and Entrio (HR), mojekarte.si (SI), Gigs Tix (RS/ME), tickets.rs (RS venues), kupikartu.ba (BA) and planplus.rs (RS venue directory). Ticket portals give organiser names that are already pre-qualified as running events. Then check the org's own Facebook page (main channel in HR, BA, MK, SI, XK) or Instagram (main in ME; roughly level with Facebook in RS and AL).
+
+4) Find people from the org's own published sources first: team, kontakt and impressum pages, school pages, municipal staff directories. This satisfies Slovenia's 'published by the legal entity' test and gives a clean Art. 14 data source. Use Apollo, Hunter or Prospeo only to fill gaps after a measured pilot, because coverage evidence for the region is weak. Use LinkedIn for manual verification, not automated scraping (ToS s.8.2).
+
+5) Keep all personal data in Supabase pinned to eu-central-1 (Frankfurt). Send only organisation-level public content (website text, posts, event listings) to OpenRouter for the qualification step. Do not send names or emails to US-routed LLMs. This sidesteps the stale US entry on Serbia's adequacy list, Montenegro's Agency-approval requirement and Albania's unverified US status.
+
+6) Countries in order of best legal and channel fit: Croatia and Slovenia first, which are legally clear and have the highest LinkedIn share (about 30%). The
+-- DESIGN IMPLICATIONS:
+   - Add a `jurisdiction_policy` table keyed by country code with these fields: email_mode (opt_out_legal_person | published_contact_only | public_source_ok | opt_in), allow_named_work_email, allow_generic_org_email, requires_published_source, objection_sla_days (Kosovo 8; use 2 everywhere), required_notice_template_id, representative_required, transfer_constraints. The outreach scheduler must refuse to enqueue anything the policy doesn't allow.
+   - Store organisations and people in separate tables. Organisation data (name, website, socials, events, qualification verdict) is low-risk. People rows hold only full_name, role, work_email, email_source_url, email_source_type (org_site | org_social | ticket_portal | vendor:<name> | pattern_guess), first_seen_at, lawful_basis, lia_id, notice_sent_at and objection_at. Never store private or personal social profiles, phones of individuals, or photos.
+   - Keep provenance for every contact point: the URL and a snapshot hash of where the email was published. This is needed for the GDPR Art. 14 'source' disclosure, Slovenia ZEKom-2 Art. 226(6), Kosovo Art. 73 'publicly accessible sources', and defending complaints.
+   - Maintain a global suppression list (normalised email plus a domain-level flag) checked before every send and every CRM sync, across all countries and future campaigns. An objection is absolute under the GDPR and every local law, including Serbian ZZPL Art. 37 and Montenegro's new law Art. 22.
+   - Use a mandatory footer and first-touch notice template per language (hr, sr-Latn, sl, mk, sq, bs, cnr). It must contain the sender's legal entity name, address and registration number; the commercial purpose; why we contacted them (data source plus legitimate interest); a link to the privacy notice (rights, retention, DPO or representative contact); and a free one-click or reply-to opt-out address. This covers Croatian ZEK Art. 50(3) and ZET Art.
+   - Store one legitimate interest assessment record per ICP and country (B2B offer to organisations running kids and family events; staff contacted only in their professional role; minimal data; easy opt-out). Link every person row to it.
+   - Run LLM qualification on organisation-level public content only. Strip names, emails and phone numbers from page text before sending it to OpenRouter. Use OpenRouter EU in-region routing or providers that don't retain data if anything personal could slip through. Keep the person-finding and enrichment steps inside EU infrastructure.
+   - Pin Supabase to a specific EU region (eu-central-1), not the general 'Europe' region, which may include London or Zurich. Sign the Apify DPA. Note that Apify processes in both the EU and the US.
+   - Retention job: delete or anonymise person rows with no engagement after N months (suggest 6-12) and keep only the suppression hash. Keep organisation rows indefinitely.
+   - Allocate crawler budget by country channel mix: Facebook pages first for HR, BA, MK, SI and XK institutions; Instagram first for ME and for private venues (malls, play centres) in RS and AL. TikTok is a secondary signal only.
+   - Plan for missing own-domain email: about 47.5% of Serbian firms don't use own-domain email. Accept gmail, yahoo or ISP addresses only when the org itself publishes them (website or Facebook 'About'), and mark them as the org's generic contact. SMTP verification is unreliable on free-mail providers, so keep the verification status explicit.
+   - Do not build automated logged-in LinkedIn scraping (ToS s.8.2). Model LinkedIn as a manual task queue (search URL plus suggested message) in the Next.js app.
+   - Discovery adapters: Ulaznice.hr (plain HTTP, organiser ID in URL), mojekarte.si (genre 50/500/501/504/507/508 pagination, ponudnik pages), tickets.rs (/tour/ pages, venue and city only), Gigs Tix (WordPress /event/ and eventcat), kupikartu.ba (/karte/event/), planplus.rs (directory pages). Entrio and similar sites need a headless browser at a polite rate. Check robots.txt and terms per site before production use.
+   - Montenegro flag: until 19 Mar 2027 the old PDPL requires consent for marketing use and Agency approval for non-EU/EEA transfers, and may require registering the database with the Agency if the controller falls in scope. Gate person-level processing for ME behind a feature flag and default to organisation-only data.
+-- ARTIFACTS: EMAIL TIER MATRIX (named work email at an organisation / generic org address):
+- HR: opt-out / opt-out. Basis: ZEK Art. 50(4); identity plus opt-out under Art. 50(3); GDPR legitimate interest plus Art. 14 notice. Residual risk: ZET Art. 8 wording.
+- SI: opt-out if the org published the address itself (Art. 226(6)); risky if guessed / opt-out (Art. 226(4)).
+- XK: public-source OK (Art. 73), stop within 8 days of a written objection / OK.
+- MK: treat as opt-in / opt-out with identification (sources conflict; counsel needed).
+- BA: treat as opt-in / uncertain (counsel needed).
+- RS: opt-in on paper (E-Commerce Art. 8, Advertising Act 62-63, Electronic Communications Act 35/2023) / opt-in on paper, since the law refers to 'lice' (person), which may include legal entities. Counsel needed.
+- ME: opt-in (Electronic Trade Law, old PDPL consent for marketing until 19 Mar 2027) / opt-in.
+- AL: opt-in (Law 124/2024 plus Law 54/2024 Art. 165) / likely opt-in (no B2B distinction found).
+
+TRANSFER MATRIX (to US processors such as OpenRouter):
+- HR, SI: DPF or SCCs.
+- RS: US list entry is the stale Privacy Shield one, so use Commissioner SCCs (processor importers only).
+- ME, old law: Agency approval needed unless EU/EEA. ME, new law from Mar 2027: Government adequacy only, EU SCCs not recognised until accession.
+- MK: NATO country, so notification to the APPD.
+- BA: Council of Ministers adequacy decision or Agency SCCs.
+- AL: Commissioner list covers EU/EEA, Convention 108 parties and Kosovo; US unconfirmed.
+- XK: IPA decision of 17 Apr 2024 includes the US, with the data subject informed.
+
+REPRESENTATIVE NEEDED IF THE COMPANY IS ESTABLISHED OUTSIDE THE COUNTRY: RS (yes, if offering services to or monitoring people there), BA (yes, per N1), AL (yes), EU countries (GDPR Art. 27 if outside the EU). ME and MK not verified.
+
+SOCIAL REACH (2026, share of total population): RS IG 50.9 / FB 48.7 / LinkedIn 25.5. HR FB 50.8 / IG 40.3 / LinkedIn 31.2. ME IG 70.6 / FB 52.2 / LinkedIn 27.0. BA FB 49.5 / IG 41.5 / LinkedIn 16.3. MK FB 56.8 / IG 50.2 / LinkedIn 24.8. SI FB 47.2 / IG 34.0 / LinkedIn 29.8. AL IG 48.8 / FB 47.0 / LinkedIn 25.7. XK FB 51.1 / IG 40.8 / LinkedIn 9.0.
+
+PORTAL URL PATTERNS: ulaznice.hr /web/event/{orgId}/{eventId}, /web/regular/{orgId}, /web/category/{1-8}. mojekarte.si /si/zanr/50/otroci-druzina.html, /si/ponudnik/{id}/{slug}.html, /si/lokacija/{id}/{slug}.html. tickets.rs /tour/{slug}_{id}. new.gigstix.com /event/{slug}/, /eventcat/{term}/. kupikartu.ba /karte/event/{id}/{slug}, /karte/kategorija/{n}. planplus.rs /{city}/decije-igraonice/{page}.
+
+LIMITATIONS: My web search quota ran out partway through. Not verified: portals for MK, AL and XK; city event calendars for Belgrade, Novi Sad and Podgorica; Serbian kids-activity portals beyond those listed; the article-level text of the Serbian Advertising Act and Electronic Communications Act on legal persons (PDFs were unreadable, so I relied on Chambers and DLA Piper); the Kosovo Electronic Communications Law; and BiH electronic-marketing specifics. Treat those rows as needing counsel or further checking.
+-- VERIFY holds: True
+  [corrected] Serbia Advertising Act, Arts. 62-63: direct advertising only with the recipient's prior consent. The B2B exception claimed by one guide could not be verified. => Art. 63(1) requires prior consent only for direct advertising 'prema fizičkim licima' (to natural persons). Art. 63(5) expressly exempts 'oglašavanje prema licima koja obavljaju profesionalnu ili poslovnu delatnost, u vezi sa tom delatnošću (poslovna komunikacija)', i.e. advertising to people acting in a professional or business capacity, about that activity. So the Advertising
+  [unverifiable] Montenegro old PDPL (in force until March 2027): personal data may be used for marketing only with the data subject's consent. => Sources conflict. DLA Piper says electronic marketing is not governed by the DP Law, that the DP Law only requires data subjects to be able to object before processing begins (consent only for sensitive data), and that the consent rule comes from the Law on Electronic Trade (fines EUR 500-17,000 for a legal entity, EUR 100-1,500 for the responsible person, possible 3-6 month su
+  [corrected] North Macedonia: a new Law on Electronic Communications (Sl. vesnik 135/2025) applies from 1 Jun 2026 and requires prior consent for email, SMS and automated-call marketing to natural persons. EU, EEA and NATO countries  => Gazette number 135/2025 (CMS, updated 14 Jul 2026) and application from 1 Jun 2026 (DLA Piper) are both confirmed. But CMS says the prior consent is the 'recipient's' and does NOT limit it to natural persons. Neither CMS nor DLA Piper addresses B2B or legal persons, and DLA Piper says the LPDP allows direct marketing only with explicit consent. Treat MK as opt-in for named indi
+  [corrected] Gigs Tix Serbia is WordPress and its WP REST API 'may be exposed'. => https://new.gigstix.com/wp-json/ returns HTTP 401 {"code":"rest_not_logged_in"}, so the REST API is NOT publicly usable. You would have to scrape the HTML of /event/ and /eventcat/ pages. Since the platform is moving to Entrio, these URL patterns may disappear.
+  [unverifiable] Albania: Commissioner Decision No. 1 of 30 Apr 2025 treats EU/EEA, Convention 108 parties and Kosovo as adequate. US coverage could not be confirmed. => The decision and the Kosovo mutual recognition (Albanian decision no. 7 of 29.4.2025) are confirmed by the IDP page. The page does not mention the US or the DPF. The US is not an EU/EEA state and, to my knowledge, not a Convention 108 party, so treat US transfers from AL as NOT covered (use authorised clauses or don't send personal data). That last point is unsourced, so low co
+  confirmed: 17 / 22
+-- MISSED:
+  * Serbian Advertising Act Art. 63(5) 'poslovna komunikacija' (business communication) exception: This is the B2B carve-out the researcher could not verify. It turns Serbia from 'opt-in on paper' into a real conflict between statutes: Advertising Act 63(5) on one side, Electronic Communications Act Art. 148 and E-Trade Art. 8 on the other. The Serbian counsel memo should be scoped to exactly this question (which statute governs B2B email to nam
+  * Croatia Registar udruga open data (data.gov.hr, Otvorena dozvola licence) with an 'Osobe' (persons) dataset: A bulk JSON/CSV/XML download of every Croatian association, refreshed recently (modified 25 Nov 2026). It comes with activity codes (e.g. 12.x sport, 6.x culture, 9.x education) and a persons file listing the NAMES and ROLES of each association's authorised representatives (president, vice-president, liquidator). For the sports-club, NGO and cultur
+  * Croatia Sudski registar open API v3.0.4 (sudreg-data.gov.hr): A free official API with OAuth2 client-credentials. Its endpoints include /subjekti, /tvrtke, /sjedista, /email_adrese, /pretezite_djelatnosti, /gfi and /snapshots, so you get company master data, official email addresses and NACE activity codes. There is NO persons/directors endpoint, so directors are not available via the open API. Useful for dis
+  * Slovenia PRS open data (AJPES, twice-monthly XML) and Centralni register društev (societies register) on OPSI: PRS bulk data gives registration number, name, address, legal form and registering body for all Slovenian entities, but no representatives. The Centralni register društev (MNZ) publishes societies 'in njihovih zastopnikih' (with their representatives), a free source of Slovenian NGOs and sports clubs with named representatives.
+  * OpenRouter Zero Data Retention enforcement (provider.zdr=true / account-wide setting): Available without the Business plan, and works on the cheaper global endpoint, which supports batch. Pairing ZDR with stripping personal data from prompts covers the qualification step more cheaply than in-region routing. Note the planned CSAM screening of all traffic from 27 Oct 2026.
+  * OpenRouter In-Region Routing limitations: Business/Enterprise only. The 'EU' region includes the UK and Switzerland, which matters for Montenegro's new law and for Serbia's adequacy list. Batch API and Auto Router are unavailable regionally, and account and abuse metadata may still go to the US. The design should not assume eu.openrouter.ai alone is a complete transfer solution.
+  * Croatian ZEK penalty amounts for Art. 50: Legal persons face EUR 13,270-132,720, doubled where the offence was committed for gain. Missing the identity or opt-out elements (Art. 50(3)) is fined even under the legal-person carve-out, so the footer and opt-out are hard requirements.
+  * Gigs Tix to Entrio platform migration (summer 2026): Serbian and Montenegrin discovery adapters built on WordPress /event/ URLs may break. One Entrio partnership or data feed could cover HR, BA, SI, RS and ME together, which strengthens the case for approaching Entrio rather than building five scrapers.
+  * Montenegro DP-law marketing rule conflict (DLA Piper says objection-based, not consent): For email nothing changes (the ET Law requires consent), but phone and post outreach to named people in ME before March 2027 may be opt-out rather than opt-in. That affects the 'phone and social only' interim plan.
+  * BiH representative exemption for occasional, low-risk processing: It may remove the BiH representative cost if BiH volume stays low and non-sensitive. The open question about representatives should note this.
+-- REVISED: The architecture holds, but several legal tiers need adjusting:
+- A per-country policy engine.
+- Organisation-level data sent to LLMs.
+- Personal data kept in EU Supabase.
+- Discovery working backwards from events.
+- Contacts taken first from what the org itself publishes.
+- LinkedIn used as a manual queue only.
+
+1) Email tiers (corrected):
+- GREEN: Croatia, but only for org-published addresses. ZEK 50(4) is confirmed, and the residual ZET Art. 8 risk is small because it defers to the telecom law. Named ime.prezime@ addresses rely on an interpretation of 'prema pravnim osobama', so restrict them to role addresses the org publishes itself.
+- GREEN: Slovenia, but only addresses the org publishes itself (226(4) and (6) are confirmed word for word).
+- GREEN: Kosovo (Arts. 73-74 confirmed; 8-day stop).
+- AMBER-RED: Serbia. The Advertising Act 63(5) does exempt business communication, but Electronic Communications Act Art. 148 (end user includes legal persons; RSD 0.5-2M) and E-Trade Art. 8 do not. Commission a narrow counsel memo on exactly this conflict. Until it arrives, first touch is phone to org landlines (with a 'Ne zovi' check for mobiles and SMS), contact forms or page inboxes, and manual LinkedIn.
+- RED (opt-in) until counsel says otherwise: Montenegro (ET Law consent applies regardless of the new data law), North Macedonia (CMS and DLA Piper show no B2B carve-out; move MK from AMBER to RED), Albania and BiH.
+
+2) Add official registers as seed sources before any paid crawler:
+- Croatia Registar udruga open data. It includes representative names and roles plus activity codes, covering sports clubs, cultural societies and NGOs.
+- Croatia Sudreg open API (company master data and official email, no directors).
+- Slovenia PRS XML and the Centralni register društev.
+These are free and authoritative, and registry-sourced names give a clean Art. 14 source. Still pair names only with emails the org publishes itself.
+
+3) Ticketing:
+- Keep mojekarte.si (respect Crawl-delay 10), Ulaznice.hr and kupikartu.ba as plain-HTTP adapters.
+- Don't plan on the Gigs Tix WP REST API, which returns 401, and expect its URLs to change with the Entrio migration.
+- Prioritise an Entrio data partnership, since one deal covers HR, BA, SI, RS and ME.
+
+4) LLM: run qualification on OpenRouter's global endpoint with ZDR enforced (provider.zdr=true) and personal data stripped. It is cheaper and supports batch. Use eu.openrouter.ai (Business plan; its 'EU' region includes the UK and Switz
+====================================================================================================
+## balkans-language-llm
+-- RECOMMENDATION: 1) PRIMARY CHEAP CLASSIFIER: z-ai/glm-5.3-flash via OpenRouter. List price is $0.12/$0.38 per 1M tokens; pinned fp8 providers (Z.AI, Novita, Together, Fireworks) cost about $0.08-0.15 in and $0.28-0.50 out; the batch variant is $0.023/$0.068. Run with reasoning off or low and JSON-schema output. Among cheap models it has the best EuroEval ranks for Serbian, Croatian, Slovene, Albanian and Bulgarian (the Macedonian proxy), and it takes images. Run google/gemini-3.1-flash-lite ($0.25/$1.50; flex or batch $0.125/$0.75) alongside it. Use Gemini as the default for Bosnia and Herzegovina, where GLM ranks only 10-14 on EuroEval, as the fallback when GLM providers fail, and for image- or video-heavy Instagram/TikTok evidence. If you want a single first-party vendor, Gemini 3.1 Flash-Lite alone is a sound choice, but re-evaluate before its earliest shutdown on 2027-05-07. Mistral Small 3.2 ($0.075/$0.20, Apache-2.0) is the self-host or EU option, but not for Macedonian.
+
+2) ESCALATION: google/gemini-3.6-flash or 3.8-flash ($0.75/$3.75 until 2026-12-31, then $1.50/$7.50; half price via batch or flex). Escalate when confidence is below 0.7 or the answer is 'uncertain', when web and social signals conflict, when the prefilter hit is strong but the LLM says no, when evidence is image-only, and for every qualified org's decision-maker extraction, because these models have the best Serbian NER in the Flash class. Cheaper escalation options are GLM-5.3-Flash with reasoning=high, or DeepSeek V4.1 Flash with thinking ($0.14/$0.42).
+
+3) NO TRANSLATION STEP. Send the original text in its original script. Write the instructions in English, name the possible languages and scripts explicitly, and require English output plus verbatim evidence quotes in the original language. Translation would add cost, latency and named-entity damage for no benefit, since current cheap models handle these languages natively. The zero-shot gap to English is roughly 2-10 F1 points on classification, which escalation and evidence checks absorb. Optionally transliterate Serbian/Montenegrin Cyrillic to Latin before the LLM call. That mapping is 1:1 and safe, but only do it if your measurements show token savings. Never transliterate Macedonian for the LLM.
+
+4) COST: at 50k orgs/month and about 8k input plus 400 output tokens per org, the primary model costs roughly $35-70/month at sync prices, or about $11 with GLM batch. Gemini 3.1 Flash-Lite would cost about $65 (flex) to $130 (standard). Escalating 10% of orgs to Gemini 3.6 Flash adds about $55, or about $110 after the January 2027 price rise. LLM spend is therefore minor next to scraping and email verification. Choose models on accuracy and reliability, and keep them swappable.
+
+5) Build a private eval set of 150-300 labeled orgs per language group (sr-Cyrl, sr-Latn/bs/cnr, hr, sl, mk, sq) and re-run it monthly against 3-4 candidates (about $5 per run). Model churn is fast: the deprecations, the 2027 price doubling and the weaker 3.5 Fla
+-- DESIGN IMPLICATIONS:
+   - The LLM is not the cost driver: at 5k-50k orgs/month even the escalation tier stays below about $200/month. Optimize scraping volume, and spend LLM budget on escalation and verification rather than on squeezing per-token price.
+   - Put an abstraction layer in front of model choice: (model_id, provider pin, quantization floor, reasoning effort, prompt version) stored per campaign run. Gemini 3.1 Flash-Lite has an earliest shutdown of 2027-05-07 and its successor ranks worse on BCMS; Gemini 3.6/3.8 Flash prices double on 2027-01-01; gemini-3.7-flash already auto-routes to 3.8.
+   - For OpenRouter open-weight models (GLM, DeepSeek, Mistral), set provider routing to exclude fp4/nvfp4 endpoints, require structured outputs, and use provider.only lists of US/EU hosts if data residency matters. Use the :batch variants through the Batch API for the asynchronous classification stage (24 h window, unordered results keyed by custom_id).
+   - Put static instructions and few-shot examples first in the prompt so prompt caching applies (cache read is about $0.02/M on GLM and $0.025/M on Gemini 3.1 Flash-Lite). Include the current date so the model can judge whether events are recent.
+   - Output contract per org: {qualifies: yes|no|uncertain, confidence, audience: kids|families|both, event_types[], last_event_date, evidence: [{source_url, quote_original, quote_en, date}], language_script}. Verify every quote deterministically: normalize both the quote and the source with the same transliterate-and-fold pipeline and require a substring or fuzzy match, otherwise flag it as a hallucination and escalate.
+   - Do not rely on language ID to tell hr/sr/bs/cnr apart; it is unreliable (Montenegrin F1 has been as low as about 0.1-0.36). Pick lexicons by country plus detected script (Cyrillic or Latin), and apply the union BCMS lexicon in HR, RS, BA, ME and XK.
+   - Crawler requirements: dedupe Cyrillic/Latin twin pages; decode percent-encoded Cyrillic URL paths before URL-hint matching; convert IDN domains (.срб, .мкд, and Cyrillic second-level names) to punycode for fetch and MX checks; prioritize event-like paths (dogadjaji, desavanja, najave, kalendar, radionice, napovednik, prireditve, настани, aktivitete, events).
+   - The prefilter is recall-first and has three uses: skip LLM calls for zero-signal orgs (with a random audit), select ±400-character snippets around hits so far fewer tokens are sent, and rank the queue. Store its definition versioned in Postgres (campaign_id, prefilter_version, terms JSON, calibration metrics).
+   - Store normalized name keys as columns (name_orig, script, name_latn, key_ascii_dj, key_ascii_d, key_digraph, acronym_keys) with pg_trgm GIN indexes for fuzzy matching. Compute the keys in Python rather than Postgres unaccent, which likely folds đ->d only.
+   - Social-profile resolution must not rely on name similarity, because many schools share the same eponyms (OŠ 'Vuk Karadžić', 'Sveti Sava', 'Dom kulture', 'Narodna biblioteka' recur across towns). Require link-graph evidence: website footer links to the social account, the account bio links to the website domain, or the phone, address or geotag matches. Use name similarity only as a tie-breaker.
+   - Email generation: ASCII-only local parts with multiple fold variants (đ->dj and d; Macedonian zh/z, sh/s, ch/c, gj/g, kj/k). Learn each domain's pattern from emails observed on that domain before guessing; generate the pattern from the person's own (gendered) surname form; verify with SMTP or a third-party verifier before use.
+   - Cold-email drafting later: use the escalation-tier model, and generate in the org's language and script (Cyrillic for Serbian public institutions, ijekavian forms for HR/BA/ME). Have a native speaker review templates per language; output quality there matters more than for classification.
+-- ARTIFACTS: === A. MODEL PRICE SHEET (OpenRouter /api/v1/models, fetched 2026-11-25; USD per 1M tokens, input/output) ===
+PRIMARY: z-ai/glm-5.3-flash 0.12/0.38 (batch 0.023/0.068; fp8 pins: Z.AI 0.15/0.50, Novita 0.084/0.28, Tenstorrent 0.075/0.25)
+CO-PRIMARY/FALLBACK: google/gemini-3.1-flash-lite 0.25/1.50 (flex/batch 0.125/0.75)
+ALTERNATIVES: deepseek/deepseek-v4.1-flash 0.14/0.42 (batch 0.05/0.15); deepseek/deepseek-v4-flash 0.09/0.18; mistralai/mistral-small-3.2-24b-instruct 0.075/0.20; openai/gpt-5-nano 0.05/0.40; openai/gpt-5-mini 0.25/2.00; google/gemini-2.5-flash-lite 0.10/0.40; qwen/qwen3.7-flash 0.03/0.13 (unbenchmarked); anthropic/claude-haiku-5.5 0.10/0.50 (unbenchmarked); google/gemma-4-31b-it 0.20/0.40
+ESCALATION: google/gemini-3.6-flash 0.75/3.75 (1.50/7.50 from 2027-01-01 at Google; batch/flex half); google/gemini-3.8-flash 0.825/4.125 on OpenRouter; openai/gpt-5.4-mini 0.75/4.50
+EuroEval rank (sr/hr/sl/sq/bs/bg proxy for mk): GLM-5.3-Flash 3/2/4/4/14/3; Gemini-3.1-FL 5/5/5/6/4/4; DeepSeek-flash 4/3/5/4/3/3; Gemini-3.6/3.7-Flash 5/3-4/2/2/13/2; GPT-5-mini 5/6/7/8/4/5; Mistral-Small-3.2 8/7/10/7/2/15; GPT-5-nano 9/-/-/-/5/8.
+
+=== B. PREFILTER KEYWORDS: condition 'runs events/activities for kids or families' ===
+Structure: AUD = audience terms; ACT = activity/event terms; STRONG = sufficient phrases. Rule: STRONG hit OR (AUD and ACT within about 25 tokens) gives a strong signal; AUD only or ACT only gives a weak signal. Match on transliterated, ASCII-folded text with start-of-word boundaries and free suffixes, to cover Slavic inflection.
+
+[sr-Latn, ekavian: RS, also ME/BA usage]
+AUD: deca, dece, deci, decu, decom, dete, deteta; dečji/dečja/dečje/dečjeg/dečjih (colloquial dečiji/dečija/dečije); mališani, najmlađi/najmlađe, klinci, predškolci, đaci, osnovci, bebe, 'mame i bebe', tinejdžeri, roditelji, 'roditelji i deca', porodica/porodice/porodicu, porodični/porodična/porodično, 'za celu porodicu', uzrast, 'od 5 do 12 godina'
+ACT: radionica/radionice/radionicu (kreativne, likovne, edukativne), igraonica, rođendaonica, rođendan/rođendani/'proslava rođendana', animator/animatori/animacija, predstava, 'lutkarska predstava', 'pozorište za decu', 'čas priče', pričaonica, čitaonica, kamp ('letnji kamp', 'zimski kamp', 'sportski kamp'), školica (sporta, plivanja, klizanja), 'škola u prirodi', izlet, maskenbal, karneval, priredba ('novogodišnja priredba'), 'Deda Mraz', paketići, 'Dečja nedelja', manifestacija, festival, događaj/događaji, dešavanja, najava, program, takmičenje, kviz, 'lov na blago', 'porodični dan', 'porodični vikend', 'dan otvorenih vrata', upis, prijave, kotizacija, 'dečji kutak', 'kids zona'
+STRONG: 'radionice za decu', 'program za decu', 'dečji program', 'predstava za decu', 'dečja predstava', 'dečji rođendani', 'proslava dečjih rođendana', 'animatori za decu', 'letnji kamp za decu', 'aktivnosti za decu', 'sadržaji za decu', 'za najmlađe', 'porodični dan', 'za celu porodicu', 'igraonica za decu'
+[sr-Cyrl]
+AUD: деца, деце, деци, децу, дете, детета, дечји/дечја/дечје/дечјих, дечији/дечија, малишани, најмлађи/најмлађе, клинци, предшколци, ђаци, основци, родитељи, породица, породични/породична/породично, 'за целу породицу', узраст
+ACT: радионица/радионице/радионицу, креативне радионице, ликовне радионице, играоница, рођендаоница, рођендан/рођендани, аниматори, анимација, представа, луткарска представа, позориште за децу, час приче, причаоница, камп, летњи камп, зимски камп, школица, школа у природи, излет, маскенбал, приредба, Деда Мраз, пакетићи, Дечја недеља, манифестација, догађај/догађаји, дешавања, најаве, програм, такмичење, пријаве, упис
+STRONG: радионице за децу, програм за децу, дечји програм, представа за децу, дечја представа, дечји рођендани, активности за децу, за најмлађе, дечји кутак, породични дан
+[ijekavian Cyrillic: Republika Srpska / ME] дјеца, дјеце, дјеци, дјецу, дијете, дјечји, дјечији, за дјецу, радионице за дјецу, љетни камп, љетњи камп, представа за дјецу, најмлађи, породични
+[hr]
+AUD: djeca, djece, djeci, djecu, djecom, dijete, djeteta, dječji/dječja/dječje/dječjih, mališani, najmlađi/najmlađe, klinci, predškolci, učenici, osnovnoškolci, bebe, roditelji, obitelj/obitelji, obiteljski/obiteljska/obiteljsko, 'za cijelu obitelj', 'djeca i roditelji', 'dobna skupina', 'dobi od', uzrast
+ACT: radionice (kreativne, likovne, edukativne), igraonica, rođendaonica, rođendani, animatori, animacija ('dječja animacija'), predstava, 'lutkarska predstava', 'kazalište za djecu', 'sat priča', pričaonica, 'ljetni kamp', 'zimski kamp', 'ljetna škola', 'škola u prirodi', izlet, maskenbal, fašnik, karneval, priredba, 'Djed Mraz', 'Djed Božićnjak', 'Sveti Nikola', 'Dječji tjedan', događanja, događaj, manifestacija, natjecanje, kviz, 'potraga za blagom', 'obiteljski dan', 'obiteljska nedjelja', 'Noć muzeja', 'dan otvorenih vrata', upisi, prijave, kotizacija, 'mini klub', 'dječji klub', 'dječji kutak'
+STRONG: 'radionice za djecu', 'program za djecu', 'dječji program', 'predstava za djecu', 'dječja predstava', 'dječji rođendani', 'aktivnosti za djecu', 'sadržaji za djecu', 'za najmlađe', 'obiteljski dan', 'za cijelu obitelj', 'dječji klub', 'mini klub'
+[bs / cnr extras] dječiji/dječija/dječije, 'za djecu', porodica, porodični, 'za cijelu porodicu', 'pozorište za djecu', 'ljetnji kamp', 'Dječija sedmica', 'Dječija nedjelja', 'Djed Mraz', 'Dan porodice'
+[BCMS ASCII variants (always add)] deca, decji, deciji, decja, 'za decu', djeca, djecji, djeciji, 'za djecu', rodjendan, rodendan, rodjendaonica, rodendaonica, igraonica, porodicni, obiteljski, malisani, najmladji, najmladi, najmladje, najmlade, lutkarska, pozoriste, kazaliste, skolica, 'skola u prirodi', letnji, ljetni, ljetnji, 'cas price', pricaonica, citaonica, dogadjaji, dogadaji, dogadjanja, dogadanja, desavanja, takmicenje, natjecanje, paketici, 'decja nedelja', 'djecji tjedan'
+[sl]
+AUD: otrok, otroci, otroke, otrokom, otroka, otroški/otroška/otroško/otroške, malčki, najmlajši/najmlajše, mladi, osnovnošolci, predšolski, dojenč
+-- VERIFY holds: True
+  [corrected] GLM-5.3-Flash: all endpoints support structured outputs, and the fp8 pins to use are Z.AI, Novita, Together and Fireworks (fp8 range $0.075-0.15 in / $0.25-0.50 out). => Not all endpoints support it: the SiliconFlow fp8 endpoint does not list structured_outputs. Together, Together/us, Fireworks and Fireworks/us report quantization as 'unknown', not fp8, so a quantization>=fp8 filter would drop them. The fp8-tagged endpoints are Tenstorrent ($0.075/$0.25, 262k context only), Near AI, Novita ($0.084/$0.28), StreamLake, SiliconFlow, Morph, Baidu, 
+  [corrected] deepseek/deepseek-v4.1-flash on OpenRouter costs $0.14/$0.42 (batch $0.05/$0.15); the 1017 snapshot costs $0.15/$0.60; v4-flash costs $0.09/$0.18; DeepSeek direct is $0.30/$1.20 peak and $0.15/$0.60 off-peak, with peak a => The OpenRouter headline price for deepseek/deepseek-v4.1-flash is now $0.0507/$0.2028, from the Baidu fp8 endpoint (a China-based host). $0.14/$0.42 is the DeepInfra fp8 endpoint. Everything else checks out: batch $0.05/$0.15, the 1017 snapshot $0.15/$0.60, v4-flash $0.09/$0.18, and DeepSeek's direct prices and peak/off-peak windows. Legacy deepseek-v4-flash names are served by
+  [corrected] Gemini 3.1 Flash-Lite: GA since 2026-05-07; $0.25/$1.50 standard, $0.125/$0.75 batch and flex, $0.45/$2.70 priority; earliest shutdown 2027-05-07; replacement gemini-3.5-flash-lite at $0.30/$2.50; EuroEval ranks sr 5, hr => The prices and lifecycle dates are correct: released 2026-05-07, shutdown 2027-05-07, replacement gemini-3.5-flash-lite at $0.30/$2.50. But every EuroEval score cited is for gemini-3.1-flash-lite-PREVIEW, which was shut down on 2026-05-25. The GA model you would actually call has no EuroEval entry, so it must go into the private eval like any unbenchmarked model.
+  [corrected] EuroEval Bosnian (only 9 datasets): GLM-5.3-Flash is notably weaker, rank 10 few-shot and 14 zero-shot; Gemini 3.6/3.7 Flash rank 13. So use Gemini 3.1 Flash-Lite or Mistral Small 3.2 as the default for BiH. => The ranks are correct, but the leaderboard has only 4 tasks (mms_bs sentiment, wikiann_bs NER, multi_wiki_qa_bs, lr_sum_bs), not 9. GLM's low rank comes entirely from LR-Sum summarization, where GLM scores 5.67 few-shot and 3.64 zero-shot against roughly 27-31 for the other models. Gemini 3.6/3.7 Flash show the same collapse (4.4-4.7), which points to a summary-length or format
+  [corrected] EuroEval Serbian covers sentiment, NER, linguistic acceptability, reading comprehension, INCLUDE, Winogrande, summarisation, IFEval, hallucination, translation and tool calling. GLM-5.3-Flash zero-shot scores 1.40 (rank  => The ranks and NER numbers are correct. DeepSeek's 87.1 is the no-thinking variant; low-thinking scores 84.49. The task coverage is wrong: the Serbian leaderboard has 7 tasks (mms_sr, uner_sr, scala_sr, multi_wiki_qa_sr, lr_sum_sr, include_sr, winogrande_sr) plus a hallucination-rate column, with no IFEval, translation or tool calling. All the cited entries are '(val)' runs on t
+  [corrected] EuroEval Albanian includes MMS, WikiANN, ScaLA, MultiWikiQA, INCLUDE, Winogrande, LR-Sum, IFEval, RAGTruth, FLORES and BFCL. Gemini 3.1 Pro ranks 1; Gemini 3.6/3.7 Flash and GLM few-shot rank 2; Gemini 3.1 FL-preview ran => The ranks are correct (Gemini 3.1 Pro is the preview model). The leaderboard has only 7 tasks: mms_sq, wikiann_sq, scala_sq, multi_wiki_qa_sq, lr_sum_sq, include_sq and winogrande_sq. IFEval, RAGTruth, FLORES and BFCL are not leaderboard columns. Slovene and Bulgarian have 6 tasks each.
+  [unverifiable] BENCHić-lang/VarDial 2023: Montenegrin language-ID F1 is about 0.10-0.36, versus 1.0 for Serbian. => The abstract confirms that hr/sr/bs/cnr discrimination is hard and that models generalize poorly across datasets. The specific F1 figures are not in the abstract, and I could not parse the PDF (no PDF tools available). The design rule (do not rely on language ID) still holds.
+  confirmed: 10 / 17
+-- MISSED:
+  * EuroEval Gemini 3.1 Flash-Lite results are for the shut-down preview model: gemini-3.1-flash-lite-preview shut down on 2026-05-25, and the GA model has no EuroEval entry. The co-primary is therefore effectively unbenchmarked and has to go through the private eval set.
+  * GLM-5.3-Flash output-parse failures in zero-shot EuroEval runs: Zero-shot runs had about 3-4% parse failures on Serbian NER and Winogrande, and 37 on Bosnian NER, against zero for the Gemini models. Production needs strict JSON-schema enforcement on endpoints that support structured_outputs, retry and fallback logic, and preferably few-shot prompts (few-shot cut failures to 3-12).
+  * OpenRouter Batch API input and residency limits: Batch accepts no base64 images (public URLs only), no audio, and no video other than YouTube. It runs only on US infrastructure and is not ZDR-compatible. Instagram/Facebook CDN image URLs are signed and expire, so image-evidence classification must use the sync API or download-and-inline. EU data residency cannot be combined with the cheap GLM bat
+  * Bosnian EuroEval rank is driven by the summarization task: The leaderboard has only 4 tasks. GLM and Gemini 3.6/3.7 Flash fall behind solely on LR-Sum, while GLM has the best Bosnian NER on the shortlist. The recommended BiH-specific model split adds complexity without evidence behind it.
+  * arXiv 2511.07989 includes Macedonian (and Slovenian): It provides public LLM classification evidence for Macedonian, where the researcher said none exists apart from Bulgarian proxies and domestic-yak. It also concludes that fine-tuned BERT-like models remain more practical for large-scale annotation, which suggests that, once LLM labels have built up, a fine-tuned XLM-R/BERTić classifier could serve 
+  * Gemini via OpenRouter costs more than Google direct for 3.8 Flash; BYOK removes the gap: OpenRouter lists 3.8 Flash at $0.825/$4.125 against $0.75/$3.75 at Google. Bringing your own Google key through OpenRouter (BYOK) incurs no fee up to $25k/month, so you keep Google pricing, batch and flex, and a single routing layer.
+  * DeepSeek V4.1 Flash headline price is now set by the China-based Baidu endpoint: Default routing may send personal data (names and emails scraped from EU/HR/SI sites) to Baidu at $0.0507/$0.2028. If you care about data residency, provider.only or ignore lists are mandatory, not optional.
+  * Thinking-model output tokens in escalation cost: EuroEval tags Gemini 3.6/3.7 Flash, GLM-5.3-Flash and GPT-5-nano as reasoning models. Hidden reasoning tokens are billed as output (for example $3.75/M for 3.6 Flash, doubling to $7.50 in 2027). The 400-output-token assumption can understate escalation cost several-fold unless thinking is set to low or minimal.
+  * Qwen3.7-Flash lacks the structured_outputs parameter on OpenRouter and has tiered prices: It supports response_format only, and its price rises to $0.10/$0.40 above 32k prompt tokens. Treat it as a weaker A/B candidate for the JSON contract.
+  * Macedonian ц->ts variant for name and email matching: Common usage romanizes ц as 'ts'. The email local-part generator should emit both c and ts for MK names.
+-- REVISED: The core recommendation holds: GLM-5.3-Flash as the cheap primary, a Gemini Flash-class model for escalation, no translation step, a deterministic transliterate-and-fold pipeline, and per-campaign generated prefilters. Revise it as follows.
+
+(1) PRIMARY: z-ai/glm-5.3-flash. Confirmed at $0.12/$0.38 sync and $0.023/$0.068 batch. Run it with an explicit provider.only allow-list of endpoints that advertise structured_outputs and fp8, such as Z.AI, Novita, Parasail, BaseTen, Morph and Tenstorrent (Tenstorrent has a 262k context). Together and Fireworks report quantization as 'unknown' and SiliconFlow lacks structured_outputs. Use 2-3 few-shot examples rather than zero-shot: EuroEval shows about 3-4% parse failures in GLM zero-shot runs. Validate every response against the JSON schema and retry on the fallback model.
+
+(2) Use ONE primary model for all BCMS countries, BiH included. The Bosnian leaderboard has only 4 tasks, and GLM's low rank comes solely from summarization; its Bosnian NER is the best on the shortlist. Confirm this with the private eval rather than maintaining a per-country model split.
+
+(3) FALLBACK and MULTIMODAL: google/gemini-3.1-flash-lite (GA, $0.25/$1.50, flex/batch $0.125/$0.75, shutdown 2027-05-07). Its EuroEval scores come from the retired preview model, so include it in the private eval. Call Gemini through Google directly or through OpenRouter BYOK (no fee up to $25k/month) to avoid OpenRouter's higher listed Gemini 3.8 Flash price.
+
+(4) ESCALATION and person/role extraction: gemini-3.8-flash or 3.6-flash. $0.75/$3.75 through 2026-12-31, then $1.50/$7.50, with batch and flex at half price. Budget for reasoning tokens, set thinking low, and do the extraction through batch or flex. The cheaper GLM-5.3-Flash with higher reasoning remains the cost-saving alternative.
+
+(5) BATCH: use OpenRouter :batch for text-only classification. Batch cannot take base64 images, runs only on US infrastructure and cannot use ZDR. Send image or poster evidence and any EU-residency-constrained data through the sync API, with pinned EU/US providers. Exclude China-based hosts such as Baidu and SiliconFlow by default, because personal data from EU sites (HR, SI) passes through these calls.
+
+(6) Treat DeepSeek V4.1 Flash as a cheap A/B candidate ($0.0507/$0.2028 headline, but via Baidu; $0.14/$0.42 on DeepInfra). Treat Mistral Small 3.2 ($0.075/$0.20) as the self-host or EU option, not for Macedonian.
+
+(7) Build the private eval set (150-300 orgs per language g

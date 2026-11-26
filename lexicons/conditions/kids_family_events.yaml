@@ -1,0 +1,602 @@
+# Prefilter lexicon for the condition "runs events/activities for kids or families".
+# Source: docs/research/02-balkans-recommendations.txt, section B (PREFILTER KEYWORDS) + C (compiled
+# stems), and 03-architecture-synthesis.txt S6 (NEG: autokamp, OPG, dečji meni, dečji dodatak).
+#
+# Matching (bizhack.lexicon): every term is run through normalise_for_match (Cyrillic -> Latin,
+# diacritics folded, đ -> dj AND đ -> d), so Cyrillic / Latin / ASCII spellings of a term share one
+# key and are deduplicated at compile time. Terms match at a word START with a FREE SUFFIX after the
+# last word (Slavic inflection: 'radionic' hits radionica/radionice/radionicu); inner words of
+# multi-word terms must match exactly. A trailing '$' makes a term whole-word (collision guard:
+# 'dete$' must not hit 'detektiv'); keys shorter than 4 chars are always whole-word.
+#
+# Roles: aud = audience, act = activity/event, strong = sufficient phrase, neg = collision guard.
+# Band: strong = any STRONG hit, or AUD + ACT within window_tokens; weak = AUD-only or ACT-only.
+# A NEG hit cancels positive hits it overlaps ('dečji meni' leaves no AUD hit for 'dečji'); NEG
+# never hard-excludes a page. 'kamp' is ACT, so it only reaches 'strong' next to an AUD term
+# ('kamp za djecu'); kamping/autokamp/kampanja are NEG.
+#
+# Added for BG / GR / RO (docs/research/04-bg-gr-ro-country-packs.md, lexicons AS CORRECTED by the
+# native-review VERIFICATION sections, which win over the research text):
+# - '*' at the end of an INNER word makes that word a stem too ('παιδικ* παραστασ' matches
+#   'παιδικής παράστασης', 'loc* de joac' matches 'locuri de joacă'); Greek and Romanian inflect
+#   every word of a phrase and Bulgarian adds articles. Terms without '*' behave as before.
+# - weak_only: terms that can only ever give the 'weak' band. They never pair with AUD/ACT and they
+#   cancel the AUD/ACT/STRONG hits they overlap (like a NEG that leaves a weak signal). Used for
+#   universal programmes every school/museum runs ('Școala altfel', 'Săptămâna verde', 'Noaptea
+#   Muzeelor', 'Нощ на музеите') and demoted facility/audience terms ('παιδική γωνιά', 'elevi').
+# - Specific beats generic: a positive phrase that fully covers a NEG key survives it ('детска
+#   игрална зала' = kids' play room survives NEG 'игрална зала' = gambling hall).
+# - Greek is matched in Greek script (accents dropped, final ς -> σ); Greeklish captions have their
+#   own ASCII group. Stems are 'παιδι'/'παιδικ', never bare 'παιδ' (παιδεία = education).
+key: kids_family_events
+version: 2
+description: >-
+  Org runs events or activities for children or families (workshops, shows, kids' programmes,
+  birthday parties, camps, family days). Recall-first: the LLM stage decides.
+window_tokens: 25
+
+# Lexicons are chosen by country (+ the union BCMS lexicon in HR, RS, BA, ME, XK), never by
+# hr/sr/bs/cnr language ID. Script does not matter: matching runs on transliterated text.
+# RS adds hu (Vojvodina Hungarian); BG adds ru (Black Sea / ski resort hotels); RO adds hu
+# (Transylvania). Language ID is reliable between ro and hu, but the groups are still chosen by country.
+country_groups:
+  RS: [sr_latn, sr_cyrl, ijekavian_cyrl, hr, bs_cnr, ascii_variants, hu, intl]
+  HR: [sr_latn, sr_cyrl, ijekavian_cyrl, hr, bs_cnr, ascii_variants, intl]
+  BA: [sr_latn, sr_cyrl, ijekavian_cyrl, hr, bs_cnr, ascii_variants, intl]
+  ME: [sr_latn, sr_cyrl, ijekavian_cyrl, hr, bs_cnr, ascii_variants, sq, intl]
+  XK: [sq, sr_latn, sr_cyrl, ijekavian_cyrl, hr, bs_cnr, ascii_variants, intl]
+  MK: [mk, sq, intl]
+  SI: [sl, intl]
+  AL: [sq, intl]
+  BG: [bg, bg_latn, ru, intl]
+  GR: [el, el_greeklish, intl]
+  RO: [ro, hu, intl]
+
+groups:
+  sr_latn:
+    description: Serbian Latin, ekavian (RS; also ME/BA usage)
+    aud: [
+      deca$, dece$, deci$, decu$, decom$, dete$, deteta, detetu$, dečica,
+      dečji, dečja, dečje, dečjeg, dečjih, dečj, dečiji, dečija, dečije, dečij,
+      mališani, mališan, najmlađi, najmlađe, klinci, predškolci, đaci, osnovci, bebe, mame i bebe,
+      tinejdžeri, tinejdžer, roditelji, roditelj, roditelji i deca, porodica, porodice, porodicu, porodic,
+      porodični, porodična, porodično, za celu porodicu, uzrast,
+    ]
+    act: [
+      radionica, radionice, radionicu, radionic, kreativne radionice, likovne radionice, edukativne radionice,
+      igraonica, igraonic, rođendaonica, rođendaonic, rođendan, rođendani, proslava rođendana,
+      animator, animatori, animacija, predstava, predstave, lutkarska predstava, lutkarsk,
+      pozorište za decu, čas priče, pričaonica, čitaonica,
+      kamp, letnji kamp, zimski kamp, sportski kamp, školica, školic, škola u prirodi, izlet,
+      maskenbal, karneval, priredba, novogodišnja priredba, deda mraz, paketići, dečja nedelja,
+      manifestacija, festival, događaj, događaji, dešavanja, dešavanj, najava, najave, program,
+      takmičenje, kviz, lov na blago, porodični dan, porodični vikend, dan otvorenih vrata,
+      upis, prijave, kotizacija, dečji kutak, kids zona,
+    ]
+    strong: [
+      radionice za decu, program za decu, dečji program, predstava za decu, dečja predstava,
+      dečji rođendani, proslava dečjih rođendana, animatori za decu, letnji kamp za decu,
+      aktivnosti za decu, sadržaji za decu, za najmlađe, porodični dan, za celu porodicu,
+      igraonica za decu,
+    ]
+    neg: [
+      decembar, decembra, decembru, kampanja, kampanj, kamping, autokamp,
+      auto radionica, servisna radionica, stolarska radionica,
+      dečji meni, dečiji meni, meni za decu, dečji dodatak, dečiji dodatak,
+      dečja odeća, dečja obuća, dečja garderoba, dečja bolnica, dečja klinika, pedijatrija, porodilište,
+      porodična kuća, porodični posao, porodični biznis, dečji vrtić, dečiji vrtić,
+      porodična sob, porodične sob, porodičnu sob, porodičnih sob, porodični apartman, porodičnih apartman,
+    ]
+
+  sr_cyrl:
+    description: Serbian Cyrillic (RS public institutions publish in Cyrillic)
+    aud: [
+      деца$, деце$, деци$, децу$, дете$, детета, дечји, дечја, дечје, дечјих, дечији, дечија,
+      малишани, најмлађи, најмлађе, клинци, предшколци, ђаци, основци, родитељи, породица,
+      породични, породична, породично, за целу породицу, узраст,
+    ]
+    act: [
+      радионица, радионице, радионицу, креативне радионице, ликовне радионице, играоница, рођендаоница,
+      рођендан, рођендани, аниматори, анимација, представа, луткарска представа, позориште за децу,
+      час приче, причаоница, камп, летњи камп, зимски камп, школица, школа у природи, излет,
+      маскенбал, приредба, деда мраз, пакетићи, дечја недеља, манифестација, догађај, догађаји,
+      дешавања, најаве, програм, такмичење, пријаве, упис,
+    ]
+    strong: [
+      радионице за децу, програм за децу, дечји програм, представа за децу, дечја представа,
+      дечји рођендани, активности за децу, за најмлађе, дечји кутак, породични дан,
+    ]
+    neg: [децембар, децембра, децембру, кампања, кампинг, аутокамп, ауто радионица, дечји мени, дечји додатак]
+
+  ijekavian_cyrl:
+    description: Ijekavian Cyrillic (Republika Srpska, ME)
+    aud: [дјеца, дјеце, дјеци, дјецу, дијете$, дјечји, дјечији, за дјецу, најмлађи, породични]
+    act: [љетни камп, љетњи камп]
+    strong: [радионице за дјецу, представа за дјецу]
+    neg: [дјечји мени]
+
+  hr:
+    description: Croatian
+    aud: [
+      djeca, djece, djeci, djecu, djecom, dijete$, djeteta, djetetu, dječica,
+      dječji, dječja, dječje, dječjih, dječj, mališani, mališan, najmlađi, najmlađe, klinci, predškolci,
+      učenici, učenik, osnovnoškolci, bebe, roditelji, roditelj, obitelj, obitelji, obiteljski, obiteljska,
+      obiteljsko, obiteljsk, za cijelu obitelj, djeca i roditelji, dobna skupina, dobne skupine, dobi od$,
+      uzrast,
+    ]
+    act: [
+      radionice, radionica, radionic, kreativne radionice, likovne radionice, edukativne radionice,
+      igraonica, igraonic, rođendaonica, rođendaonic, rođendani, rođendan, animatori, animator, animacija,
+      dječja animacija, predstava, predstave, lutkarska predstava, lutkarsk, kazalište za djecu, sat priča,
+      pričaonica, ljetni kamp, zimski kamp, ljetna škola, škola u prirodi, izlet, maskenbal, fašnik,
+      karneval, priredba, djed mraz, djed božićnjak, sveti nikola, dječji tjedan, događanja, događanj,
+      događaj, manifestacija, natjecanje, kviz, potraga za blagom, obiteljski dan, obiteljska nedjelja,
+      noć muzeja, dan otvorenih vrata, upisi, prijave, kotizacija, mini klub, dječji klub, dječji kutak,
+    ]
+    strong: [
+      radionice za djecu, program za djecu, dječji program, predstava za djecu, dječja predstava,
+      dječji rođendani, aktivnosti za djecu, sadržaji za djecu, za najmlađe, obiteljski dan,
+      za cijelu obitelj, dječji klub, mini klub,
+    ]
+    neg: [
+      kampanja, kamping, autokamp, auto radionica, servisna radionica, stolarska radionica,
+      dječji meni, dječji jelovnik, jelovnik za djecu, meni za djecu, dječji doplatak, doplatak za djecu,
+      dječja odjeća, dječja obuća, dječja bolnica, dječja klinika, pedijatrija, rodilište,
+      obiteljska kuća, obiteljski apartman, obiteljski apartmani, obiteljsko poljoprivredno gospodarstvo,
+      obiteljsko gospodarstvo, OPG, obiteljski posao, dječji vrtić,
+      obiteljska sob, obiteljske sob, obiteljsku sob, obiteljskih sob, obiteljskih apartman,
+    ]
+
+  bs_cnr:
+    description: Bosnian / Montenegrin extras (ijekavian Latin)
+    aud: [dječiji, dječija, dječije, dječij, za djecu, porodica, porodični, za cijelu porodicu]
+    act: [pozorište za djecu, ljetnji kamp, dječija sedmica, dječija nedjelja, djed mraz, dan porodice]
+    strong: [za cijelu porodicu]
+    neg: [dječiji meni, dječiji dodatak, dječiji vrtić]
+
+  ascii_variants:
+    description: BCMS ASCII-folded spellings (social posts); most fold to the keys above anyway
+    aud: [
+      deca$, decji, deciji, decja, za decu, djeca, djecji, djeciji, za djecu, porodicni, obiteljski,
+      malisani, najmladji, najmladi, najmladje, najmlade,
+    ]
+    act: [
+      rodjendan, rodendan, rodjendaonica, rodendaonica, igraonica, lutkarska, pozoriste, kazaliste,
+      skolica, skola u prirodi, letnji, ljetni, ljetnji, cas price, pricaonica, citaonica,
+      dogadjaji, dogadaji, dogadjanja, dogadanja, desavanja, takmicenje, natjecanje, paketici,
+      decja nedelja, djecji tjedan,
+    ]
+
+  sl:
+    description: Slovene
+    aud: [
+      otrok, otroci, otroc, otroke, otrokom, otroka, otroški, otroška, otroško, otroške, otrošk,
+      malčki, najmlajši, najmlajše, mladi, osnovnošolci, predšolski, dojenčki, starši, starši in otroci,
+      družina, družine, družino, družinski, družinska, družinsko, družin, za vso družino, za celo družino,
+    ]
+    act: [
+      delavnica, delavnice, delavnic, ustvarjalne delavnice, likovne delavnice, otroške delavnice,
+      počitniške delavnice, ustvarjalnica, počitniško varstvo, poletni tabor, zimski tabor, tabor,
+      poletna šola, šola v naravi, izlet, rojstni dan, rojstnodnevne zabave, praznovanje rojstnega dne,
+      rojstn, animatorji, animacija, predstava, lutkovna predstava, lutkovno gledališče, lutkov,
+      gledališče, gledališče za otroke, pravljična ura, ura pravljic, pravljic, igralnica,
+      otroški kotiček, pustovanje, miklavž, dedek mraz, božiček, prireditev, prireditve, priredit,
+      dogodek, dogodki, napovednik, dogajanje, tekmovanje, kviz, lov na zaklad, družinski dan,
+      družinska nedelja, dan odprtih vrat, prijave, vpis, kotizacija,
+    ]
+    strong: [
+      delavnice za otroke, program za otroke, otroški program, predstava za otroke,
+      otroške rojstnodnevne zabave, praznovanje rojstnega dne, počitniško varstvo, pravljična ura,
+      za vso družino, družinski dan, za najmlajše,
+    ]
+    neg: [
+      avtomehanična delavnica, servisna delavnica, mizarska delavnica, avtokamp, kamping, kampanja,
+      otroški dodatek, otroški vrtec, vrtec, otroški meni, otroška oblačila, otroška bolnišnica,
+      pediatrija, družinsko podjetje,
+    ]
+
+  mk:
+    description: Macedonian Cyrillic plus informal Latin/ASCII
+    aud: [
+      деца, децата, дете$, детето, детски, детска, детско, детските, детск, малечки, најмалите,
+      за најмалите, ученици, предучилишна возраст, бебиња, родители, родители и деца, семејство,
+      семејството, семеен, семејна, семејно, семејни, семеј, за цело семејство, за целото семејство,
+      возраст, detski, detska, za deca, semejstvo, semeen, semejna,
+    ]
+    act: [
+      работилница, работилници, работилниц, креативни работилници, ликовни работилници,
+      едукативни работилници, играорница, роденден, родендени, роденденска забава, прослава на роденден,
+      аниматори, анимација, претстава, претстави, претставата, детска претстава, куклена претстава,
+      куклен театар, куклен, театар за деца, читање приказни, камп, летен камп, зимски камп,
+      летна школа, излет, маскенбал, карневал, приредба, дедо мраз, пакетчиња, настан$, настани,
+      настанот, настаните, манифестација, фестивал, програма, натпревар, квиз, семеен ден,
+      ден на отворени врати, пријави, запишување, котизација,
+      rabotilnici, kuklena pretstava, rodenden, rodendeni, animatori, leten kamp, igraornica, dedo mraz,
+      nastani,
+    ]
+    strong: [
+      работилници за деца, програма за деца, детска програма, претстава за деца, детска претстава,
+      детски родендени, активности за деца, за најмалите, за цело семејство, детско катче,
+      rabotilnici za deca, detska pretstava, za najmalite, detsko katche,
+    ]
+    neg: [
+      детски додаток, детска градинка, детска болница, детска облека, детско мени, кампања, кампинг,
+      автокамп, авто работилница, сервисна работилница,
+    ]
+
+  sq:
+    description: Albanian (AL, XK, western MK, Ulcinj)
+    aud: [
+      fëmijë, fëmija, fëmijët, fëmijëve, fëmijësh, fëmij, për fëmijë, për fëmijët, të vegjlit,
+      për të vegjlit, më të vegjlit, vegjl, vogëlushët, vogëlush, nxënës, parashkollorë, foshnja,
+      adoleshentë, prindër, prindërit, prindër dhe fëmijë, familje, familja, familjen, familj, familjar,
+      familjare, për gjithë familjen, për të gjithë familjen, mosha, vjeç,
+    ]
+    act: [
+      punëtori, punëtoria, punëtoritë, punëtori krijuese, aktivitet, aktivitete, ditëlindje, ditëlindja,
+      ditëlindj, festa ditëlindjesh, animator, animatorë, animacion, shfaqje, shfaqj, teatër kukullash,
+      teatri i kukullave, kukull, orë leximi, përralla, kamp, kamp veror, kampi veror, kamp dimëror,
+      dimëror, shkollë verore, ekskursion, kënd lojërash, këndi i lojërave, lojëra, karnaval, maskaradë,
+      festë, festa, festival, babagjyshi, babadimri, "1 qershori", ngjarje, eveniment, evenimente,
+      manifestim, program, garë$, gara$, garat$, kuiz, dita e familjes, ditë e hapur, regjistrim,
+      hyrja falas,
+    ]
+    strong: [
+      punëtori për fëmijë, aktivitete për fëmijë, program për fëmijë, shfaqje për fëmijë,
+      festa ditëlindjesh për fëmijë, kamp veror për fëmijë, për të vegjlit, për gjithë familjen,
+      aktivitete familjare, këndi i fëmijëve,
+    ]
+    neg: [
+      punëtori për mësues, punëtori për mësimdhënës, kopshti i fëmijëve, kopsht fëmijësh,
+      spitali pediatrik, pediatri, menu për fëmijë, rroba për fëmijë, biznes familjar, shtëpi familjare,
+      kamping, autokamp,
+    ]
+
+  intl:
+    description: en / de / it / hu terms on Balkan sites (coastal hotels, Vojvodina)
+    aud: [
+      kids, children, child, family, families, kinder, familien, familie, bambini, per bambini, famiglia,
+      famiglie, gyerek, gyermek, gyerekeknek, családi,
+    ]
+    act: [
+      workshop, workshops, kids zone, play zone, playroom, birthday party, summer camp, story time,
+      puppet show, kézműves foglalkozás, játszóház, nyári tábor, születésnapi zsúr,
+    ]
+    strong: [
+      kids club, mini club, kids corner, family day, kinderclub, kinderanimation, kinderprogramm,
+      laboratori per bambini, animazione per bambini, családi nap,
+    ]
+    neg: [
+      kids menu, "children's menu", kinderteller, kindermenü, kinderbett, kinderermäßigung,
+      family room, family suite, family business, menu bambini, menù per bambini, családi ház,
+      családi pótlék,
+    ]
+
+  bg:
+    description: >-
+      Bulgarian Cyrillic (BG). Native-review rules: no bare 'дет-' stem (детайл, детектив,
+      детектор...), whole words дете/деца + the stem детск; ъ-elision plurals (театър/театри,
+      спектакъл/спектакли, център/центрове); парти, бал, излет, поход whole-word only; 'състав' and
+      'курс' only inside phrases; 'игрална зала' alone is a gambling hall, 'детска игрална зала' a play
+      room; 'записване' on school sites is enrolment. Articles (-ът, -та, -то, -те) are free
+      suffixes, and '*' lets inner words carry them ('работилницата за деца').
+    aud: [
+      дете$, детето$, детенце, деца$, децата$, дечица, детск, малчугани, хлапета, най-малките, мъници,
+      малки и големи, бебе$, бебета, мама и бебе, татко и аз, майки с деца, прохождащи, кърмачета,
+      предучилищн, подготвителна група, ученици, ученическ, първокласници, тийнейджър, юноши,
+      подрастващ, ДЮШ, родител, родители и деца, деца и родители, с внуците, баби и дядовци,
+      семейств, семеен$, семейн, за деца$, за децата$, деца на възраст,
+    ]
+    act: [
+      работилниц, работилничк, ателие, творческ, занимани, занималн, школа$, школи$, школата$,
+      школите$, школа по, кръжок, кръжоци, клуб по интереси, клубове по интереси, курс по, курсове по,
+      художествен* състав, танцов* състав, фолклор* състав, вокал* състав, певческ* състав,
+      театрал* състав, представлени, спектакъл, спектакл, постановк, куклен, театър, театр, приказк,
+      четене на приказки, час на приказката, четене$, читалня, лятна читалня, игротека, игрална стая,
+      детска стая, детско кътче, игри$, аниматор, анимаци, рожден ден, рождени дни, рожденни дни,
+      рожденик, рожденичк, рожденици, парти$, партита$, празник, празници, празнич, празнув, тържеств,
+      лагер, ваканци, летен$, летни$, летния$, летните$, лятн, екскурзи, излет$, поход$, походи$,
+      маскарад, карнавал, бал$, конкурс, състезани, викторин, турнир, търсене на съкровища, куест,
+      събити, мероприяти, проява$, прояви$, проявата$, проявите$, инициатив, програм, концерт,
+      фестивал, културен календар, музейна педагогика, ден на отворените врати, записване, запишете,
+      такса за участие, регистрация за участие, 1 юни, първи юни, 1-ви юни, баба марта, мартеници,
+      мартеничк, коледа, дядо коледа, коледн, коледен, коледари, коледуван, великден,
+      боядисване на яйца, лазаруване, лазаровден, лазарки, цветница, кукери, кукерск, сурвакари,
+      бабинден, тодоровден, еньовден, ден на будителите, ден на народните будители,
+      нощ на литературата, хелоуин, хелуин, halloween, сръчни ръце, рисуване, актьорско майсторство,
+      народно пеене, народни танци, седянка, батут, надуваем* замък, басейн с топки, лабиринт,
+      детск* център, детск* центр, детск* конкурс, конкурс за детска рисунка,
+    ]
+    strong: [
+      за малки и големи, за най-малките, детск* програм, програм* за деца, работилниц* за деца,
+      творческ* работилниц, занимани* за деца, детск* занимани, представлени* за деца,
+      детск* представлени, куклен* представлени, куклен* театър, куклен* театр, детск* театър,
+      детск* театр, детск* рожден* ден, детск* рождени дни, детск* парти$, детск* празни,
+      детск* аниматор, детски кът, детско кътче, детска зона, детск* клуб, мини клуб, мини-клуб,
+      лятна занималня, ваканционна занималня, ваканционна програма, ваканция в музея, музей в куфар,
+      лятно училище за деца, летен лагер, детск* лагер, лагер* за деца, семеен ден, семейна неделя,
+      за цялото семейство, семейн* събити, занимания по интереси, детска музикална школа,
+      детск* танцов* състав, ден на детето, библионощ, седмица на детската книга,
+      международен ден на детската книга, за деца и родители, за деца и възрастни, детск* работилниц,
+      спектакл* за деца, спектакъл за деца, детск* спектакъл, детск* спектакл, детск* концерт,
+      детск* фестивал, детск* карнавал, детск* тържеств, парти за деца, аниматори за деца,
+      детск* анимаци, детск* занималн, школ* за деца, кръжо* за деца, семейн* програм,
+      семеен уикенд, семейн* занимани, мама и аз, детска игрална зала, детска игрална стая,
+      детск* парти център,
+    ]
+    neg: [
+      детайл, детектив, детск* болест, детск* стоматолог, детск* хирург, детск* лекар, педиатр,
+      неонатолог, детск* болниц, детско отделение, детск* поликлиник, детск* кардиолог,
+      детск* невролог, детск* зъболекар, имунизаци, ваксин, детск* консултаци, детск* млечн* кухн,
+      семеен лекар, семейна медицина, общопрактикуващ, семейно планиране, семейно-консултативен,
+      детски надбавки, семейни помощи, социално подпомагане, закрила на детето, приемна грижа, ЦНСТ,
+      дом за деца, детска педагогическа стая, семеен тип, от семеен тип, КСУДС, ЦОП$,
+      кризисен център, ДМСГД, звено майка и бебе, помощи за деца, еднократна помощ, месечни помощи,
+      социални услуги, социални услуги за деца, ОЗД$, ДАЗД, детск* дрехи, детска мода, детск* обувки,
+      детск* колички, столчета за кола, играчки, кукли$, детск* мебели, мебели за детска стая,
+      обзавеждане на детска стая, детск* козметик, детск* легл, детск* матрак, детск* велосипед,
+      детск* храна, бебешк* дрехи, бебешк* храна, пелени, детско шампанско, детско меню,
+      детск* градин, семеен хотел, семейни хотели, семейна къща, семейни къщи, къща за гости,
+      семеен бизнес, семейна фирма, семейна винарна, семейно положение, семейно право,
+      сачмен* лагер, ролков* лагер, иглен* лагер, търкалящ* лагер, лагери и уплътнения, лагер бира,
+      бира лагер, бежански лагер, военен лагер, профил на купувача, обществени поръчки,
+      обществена поръчка, ЗДОИ, ЗПКОНПИ, вътрешни правила, игрална зала, игрални зали,
+      игрални автомати, казино, хазарт, игрален филм, игрални филми, валутен курс, фиксиран курс,
+      курс на еврото, "1,95583", конкурс за длъжност, конкурс за заемане, конкурс за директор,
+      конкурсна процедура, обявява конкурс, прием в ДГ, прием в детски градини, прием в първи клас,
+      класиране, кандидатстване, записване в първи клас, документи за записване, НВО$, ДЗИ$,
+      клуб на пенсионера, пенсионерски клуб, клуб на инвалида, нощен клуб, автошкола,
+      школа за шофьори, винен фестивал, бирен фестивал, трифон зарезан, родителски права,
+      родителски отпуск, родителска среща, младежка безработица, програма за младежта,
+      кръжоци клубове и школи по изкуства няма, няма$,
+    ]
+    weak_only: [младеж, бебешк, ясла$, ясли$, яслите$, детск* площадк, нощ на музеите, европейска нощ на музеите]
+
+  bg_latn:
+    description: >-
+      Bulgarian written in Latin (Streamlined 2009 'ts/zh/ch/sh/sht/ya/yu', legacy and informal
+      variants, WordPress slugs with ц -> cz) for e-mails, Facebook posts and company Latin names.
+      Cyrillic text folds to the c/z/s variants already (детски -> detski, деца -> deca), so this
+      group adds the forms the fold cannot produce. Always both the ts and the c variants.
+    aud: [
+      detsa$, detsata$, za detsa$, zadetsa, za malki i golemi, nay-malkite, nai-malkite,
+      semeystv, semeistv, semeyn, semein, roditeli$, uchenitsi$, uchenici$,
+    ]
+    act: [
+      rabotilnitsa, rabotilnitsi, rabotilnitsata, rabotilnichka, rabotilnichki, zanimania, zanimaniya,
+      zanimalnya, zanimalnia, shkola$, shkoli$, kruzhok, kruzhotsi, kruzhoci, krazhok, kuklen teatar,
+      kuklen teatur, kuklen teatr, predstavlenie, predstavleniya, predstavlenia, prikazki,
+      rozhden den, rojden den, rozhdeni dni, rojdeni dni, detsko parti, animatori, lager$, lageri$,
+      vakantsia, vakantsiya, vakanciq, vakantsionna, lyatno uchilishte, liatno uchilishte,
+      lyatna zanimalnya, sabitiya, sabitia, subitiya, sybitiya, meropriyatiya, meropriyatia,
+      tarzhestvo, turjestvo, tarzhestva, praznitsi, praznik, teatar, teatur, spektakal, spektakli,
+      detski-tsentar, detski-centar, detski-czentar, detski center, programa za detsa,
+    ]
+    strong: [
+      rabotilnitsa za detsa, rabotilnitsi za detsa, rabotilnica za deca, rabotilnici za deca,
+      detska programa, programa za deca, zanimania za detsa, zanimaniya za detsa, detski zanimania,
+      detsko predstavlenie, detski teatar, detski teatur, kuklen teatar za detsa, detski rozhden den,
+      detski rojden den, detski rozhdeni dni, detsko parti, detski lager, leten lager, detski klub,
+      za tsyaloto semeystvo, za cyaloto semeystvo, semeen den, den na deteto, za deca i roditeli,
+      za detsa i roditeli,
+    ]
+    neg: [
+      detayl, detajl, detski bolesti, detski lekar, semeen hotel, semeyni hoteli, semeen lekar,
+      profil na kupuvacha, sachmeni lageri, igralna zala,
+    ]
+
+  ru:
+    description: >-
+      Russian on Bulgarian Black Sea and ski-resort hotel sites. Most Russian kids terms already
+      fold onto the bg stems (детский -> detskij matches 'детск'; анимация matches 'анимаци').
+    aud: [дети$, детей$, детям$, для детей]
+    act: [мастер-класс, мастер-классы, развлечения]
+    strong: [анимация для детей, программа для детей, для всей семьи]
+    neg: [детское меню, детская кроватка, детские кроватки, семейный номер, семейные номера]
+
+  el:
+    description: >-
+      Greek (GR), matched on casefolded, accent-stripped Greek (final ς -> σ; Latin homoglyphs
+      repaired, so 'KΔΑΠ' typed with a Latin K matches). Stems 'παιδι'/'παιδικ', NEVER bare 'παιδ'
+      (παιδεία = education; 'Υπουργείο Παιδείας' sits on every school site). Native-review fixes:
+      παραστασ (plural-safe), εγγραφές/εγγραφή whole words only, αποκριε/αποκρια/αποκριατ (not
+      απόκριση), δράση/δράσεις whole words, no διαγωνισμ/κρατησ/bare ετών, μωρο/μωρα (not Μωριάς),
+      πασχαλιν (not Πασχάλης), ακαδημι only next to a sport. STRONG phrases inflect every word ('*'),
+      because public text (Diavgeia decisions) is mostly genitive.
+    aud: [
+      παιδι, παιδικ, παιδακ, πιτσιρικ, μπομπιρ, λιλιπουτ, παιδοπολ, για παιδιά, μικρ* φιλο, μικρ* φιλων,
+      μικρ* μας φιλο, οι μικροί, μικρ* και μεγαλ, οικογεν, γονε, γονείς και παιδιά, νήπια$, νηπίων$,
+      νήπιο$, βρεφ, μωρο, μωρα, μωρου, μωρων, μωρακ, μαμά και μωρό, εφηβ, μαθητ, προσχολικ* ηλικι,
+      σχολικ* ηλικι,
+    ]
+    act: [
+      εργαστηρ, δραστηριοτ, εκδηλωσ, δράση$, δράσεις$, δράσεων$, παραστασ, κουκλοθεατρ, θέατρο σκιών,
+      καραγκιοζ, αφηγησ, παραμυθ, ξεναγησ, εκπαιδευτικ* προγραμμ, μουσειοπαιδαγωγ, μουσειοεκπαιδευτ,
+      κατασκηνωσ, δημιουργικ* απασχολησ, πάρτι$, πάρτυ$, γενεθλι, εμψυχωτ, face painting,
+      ζωγραφική προσώπου, κυνήγι θησαυρού, αποκριε, αποκρια, αποκριατ, καρναβαλ, χριστουγενν,
+      άγιος βασίλης, αϊ-βασίλη, αη βασίλη, γράμμα στον άγιο βασίλη, πασχαλιν, πάσχα$, halloween,
+      φεστιβαλ, γιορτ, εορτ, διαγωνισμ* ζωγραφικ, κύκλος μαθημάτων, λέσχη ανάγνωσης,
+      ακαδημι* ποδοσφαιρ, ακαδημι* μπασκετ, ακαδημι* καλαθοσφαιρ, ακαδημι* κολυμβ, ακαδημι* βολει,
+      ακαδημι* τενισ, ακαδημι* χορου, τμημ* υποδομ, χορευτικ* τμημ, παιδικ* τμηματ, εγγραφές$,
+      εγγραφή$, δηλώσεις συμμετοχής, είσοδος ελεύθερη, ελεύθερη είσοδος, δωρεάν συμμετοχή,
+      κυριακή στο μουσείο, σχολικ* επισκεψ, σχολικ* ομαδ, storytelling, camp$, animation,
+    ]
+    strong: [
+      δραστηριοτ* για παιδι, παιδικ* δραστηριοτ, εργαστηρ* για παιδι, παιδικ* εργαστηρ,
+      εκπαιδευτικ* προγραμμ* για παιδι, εκπαιδευτικ* προγραμμ* για οικογενει,
+      εκπαιδευτικ* προγραμμ* για σχολει, παιδικ* παραστασ, παραστασ* για παιδι, παιδικ* θεατρ,
+      θεατρ* για παιδι, παιδικ* προγραμμ, προγραμμ* για παιδι, για όλη την οικογένεια,
+      οικογενειακ* εκδηλωσ, οικογενειακ* δραστηριοτ, οικογενειακ* κυριακ, οικογενειακ* προγραμμ,
+      οικογενειακ* ξεναγησ, οικογενειακ* εργαστηρ, πάρτι γενεθλι, πάρτυ γενεθλι, παιδικ* παρτι$,
+      παιδικ* παρτυ$, παιδοτοπ, ώρα του παραμυθιού, ΚΔΑΠ, Κ.Δ.Α.Π.$,
+      κεντρ* δημιουργικ* απασχολησ* παιδι, δημιουργικ* απασχολησ* παιδι, παιδικ* κατασκηνωσ,
+      καλοκαιριν* camp$, χριστουγεννιατικ* χωρι, παιδικ* εκδηλωσ, εκδηλωσ* για παιδι,
+      παιδικ* καρναβαλ, παιδικ* φεστιβαλ, για μικρ* και μεγαλ, χριστουγεννιατικ* γιορτ,
+      φωταγωγησ* του χριστουγεννιατικ* δεντρ, φιλαναγνωσ, μουσειοσκευ, μουσικοκινητικ,
+      παιδικ* χορωδ, παιδικ* κινηματογραφ, παιδικ* προβολ, καλοκαιριν* εργαστηρ, θεριν* εργαστηρ,
+      θεριν* δημιουργικ* απασχολησ, καλοκαιριν* εκστρατει* αναγνωσ, παιδικ* γιορτ, γιορτ* για παιδι,
+    ]
+    neg: [
+      παιδιατρ, παιδοδοντ, παιδοψυχ, παιδοχειρ, νοσοκομει* παιδων, παιδικ* ρουχ, παιδικ* παπουτσ,
+      παιδικ* ειδ, βρεφικ* ειδ, καροτσ, παιδικ* κρεβατ, βρεφικ* κρεβατ, παιδικ* κουνι, βρεφικ* κουνι,
+      παιδικ* καθισμ, παιδικ* μενου, παιδικ* χαρ, παιδικ* προστασι, προστασι* του παιδι,
+      παιδικ* κακοποιησ, παιδικ* παχυσαρκ, οικογενειακ* επιχειρησ, οικογενειακ* ταβερν,
+      οικογενειακ* δικαι, οικογενειακ* γιατρ, οικογενειακ* ιατρ, οικογενειακ* προγραμματισμ,
+      επιδομ* παιδι, οικογενειακ* επιδομ, οικογενειακ* καταστασ, οικογενειακ* μεριδ,
+      οικογενειακ* διαμεσολαβ, οικογενειακ* οινοποι, οικογενειακ* κτημ, οικογενειακ* δωματι,
+      υπουργει* παιδει, παιδει, παιδαγωγ, κάμπινγκ, camping, campus, τουριστικ* κατασκηνωσ, ΚΑΠΗ,
+      ΚΗΦΗ, ΚΔΗΦ, βοήθεια στο σπίτι, τριτ* ηλικι, μαθητει, εργαστηρ* πληροφορικ, εργαστηρ* φυσικ,
+      ΕΚΦΕ, μικροβιολογικ* εργαστηρ, διαγνωστικ* εργαστηρ, οδοντοτεχνικ* εργαστηρ,
+      εργαστηρ* δεξιοτητ, προγραμμ* σχολικ* δραστηριοτ, ωραρι* εορτ, ωραρι* λειτουργι* εορτ,
+      εορταστικ* ωραρι, καλές γιορτές, χρόνια πολλά, αργία$, χριστουγεννιατικ* προσφορ,
+      χριστουγεννιατικ* εκπτωσ, σχεδι* δρασ, πεδι* δρασ, ΕΣΠΑ, ανοικτ* διαγωνισμ, ανοιχτ* διαγωνισμ,
+      ηλεκτρονικ* διαγωνισμ, προχειρ* διαγωνισμ, διακηρυξ, αγι* βασιλει,
+    ]
+    weak_only: [
+      παιδικ* γωνι, παιδικ* βιβλιοθηκ, παιδικ* τμημα$, παιδικ* πισιν, οικογενειακ* ξενοδοχει,
+      διεθνής ημέρα μουσείων, νύχτα των μουσείων, ευρωπαϊκή νύχτα μουσείων,
+    ]
+
+  el_greeklish:
+    description: >-
+      Greeklish / ELOT ASCII forms for Facebook and Instagram captions (ELOT 'ekpaideftika' and
+      letter-by-letter 'ekpaideutika'; η -> i|h, ω -> o|w, χ -> x|ch, θ -> th|8, ξ -> x|ks|3).
+      'pedia' is whole-word only (wikipedia, encyclopedia).
+    aud: [
+      paidi, paidakia, gia paidia, pedia$, pedakia, pedika$, pediki$, pedikes$, pediko$,
+      mikrous filous, mikroi filoi, mikroi mas filoi, mikrous kai megalous, mikroi kai megaloi,
+      oikogenei, ikogeni, goneis$, nipia$, mathit, efiv,
+    ]
+    act: [
+      ergastiri, ergasthri, drastiriotit, drasthriot, ekdilos, ekdilws, ekdhlws, ekdhlos, draseis$,
+      parastas, kouklotheatr, theatro skion, karagkiozi, karagiozi, afigis, afhghs, paramythi,
+      paramithi, xenagis, ksenagis, 3enagis, ekpaideftik* programm, ekpaideutik* programm,
+      ekpedeftik* programm, ekpedeutik* programm, mouseiopaidagog, mouseiopedagog, kataskinos,
+      kataskhnws, dimiourgik* apasxolis, dimiourgik* apascholis, dimiourgik* apasxolhs, party$, parti$,
+      genethli, gene8li, kynigi thisavrou, kunigi thisaurou, apokries, apokria, karnavali,
+      christougenn, xristougenn, pasxa$, pascha$, akadimi* podosfair, akadimi* mpasket,
+      akadimi* kolymv, akadimi* kolumv, filanagnos, filanagnws, mousikokinitik, ai vasilis,
+      agios vasilis, eggrafes$, eisodos eleftheri, eleftheri eisodos,
+    ]
+    strong: [
+      ergastiri* gia paidia, ergasthri* gia paidia, ergastiri* gia pedia, drastiriotit* gia paidia,
+      drasthriot* gia paidia, paidik* drastiriotit, paidik* ergastiri, paidik* ergasthri,
+      paidik* parastas, pedik* parastas, parastas* gia paidia, paidik* theatr, paidik* ekdilos,
+      paidik* ekdilws, paidik* ekdhlws, ekdilos* gia paidia, ekdilws* gia paidia, ekdhlws* gia paidia,
+      gia oli tin oikogeneia, gia olh thn oikogeneia, gia oli tin ikogenia, gia mikrous kai megalous,
+      oikogeneiak* ekdilos, oikogeneiak* drastiriotit, paidotop, pedotop, kdap, k.d.a.p.$,
+      paidik* party$, paidik* parti$, party genethli, parti genethli, ora tou paramythiou,
+      ora tou paramithiou, paidik* kataskinos, xristougenniatiko xorio, xristougenniatiko xwrio,
+      christougenniatiko chorio, paidik* karnavali, ekpaideftik* programm* gia paidia,
+      ekpaideutik* programm* gia paidia,
+    ]
+    neg: [
+      paidiatr, pediatr, paidik* xar, paidik* char, pedik* xar, paidik* rouxa, paidik* roucha,
+      camping, campus, kamping, ypourgeio paideias, paidei, oikogeneiak* epixeirisi,
+      oikogeneiak* epicheirisi, oikogeneiak* giatr, oikogeneiak* katastas, oikogeneiak* tavern,
+      ergastiri* dexiotit, paidik* menou, paidik* kathism, mathitei,
+    ]
+
+  ro:
+    description: >-
+      Romanian (RO). Matched after the normalise module's ș/ț repair (comma-below, cedilla,
+      decomposed, mojibake) and ASCII fold. Native-review rules: never a free-suffix 'copi' stem
+      (copie = copy): copil*, copii$, copiii$, copiilor$ plus copy-context NEG phrases; 'program' as
+      opening hours, 'concurs' as recruitment and 'înscrieri' as enrolment are NEG; every word of a
+      phrase inflects ('loc* de joac' = 'locuri de joacă'). weak_only holds the universal school and
+      museum programmes (weight 0.5 in the research: they can never make the band strong) and the
+      demoted 'elevi'/'juniori'/'tineri'.
+    aud: [
+      copil, copii$, copiii$, copiilor$, cei mici, cei mai mici, celor mici, celor mai mici, micuț,
+      micii exploratori, preșcolar, școlari$, școlarii$, școlarilor$, bebeluș, mămici și bebeluși,
+      părinți$, părinții$, părinților$, copii și părinți, famili, pentru familii, adolescent,
+      prichindei, pitici$, piticii$, grupa mică, grupa mijlocie, grupa mare, sugari$, copii și tineri,
+      categoria de vârstă, cu vârste între, cu vârsta între, copii cu vârst,
+    ]
+    act: [
+      atelier, activitat, extracurricular, extrașcolar, spectacol, teatr* de păpuși, teatr* de animație,
+      marionet, teatru interactiv, povest, lectur, club de lectură, lectură cu voce tare, tabăr, taber,
+      școala de vară, școală de vară, after school, afterschool, petrecer, zi de naștere,
+      zile de naștere, aniversar, animator, animați, loc* de joac, spați* de joac, zon* de joac,
+      centr* de joac, colțul copiilor, joc$, jocuri, vânătoare de comori, concurs, carnaval,
+      bal mascat, parada costumelor, festival, eveniment, program, educați* muzeal, lecți* muzeal,
+      vizit* ghidat, tur* ghidat, excursi, drumeți, 1 iunie, moș crăciun, moș nicolae, mărțișor,
+      mărțișoare, halloween, de paște, de paști, iepurașul de paște, ziua porților deschise,
+      zilele orașului, zilele comunei, înscrier, taxa de participare, locuri limitate, intrare liberă,
+      serbar, cercul$, cercuri$, cercurile$, șezătoar, șezători, basm, experiment, party$,
+      piscină cu bile, trambulin, tobogan, labirint,
+    ]
+    strong: [
+      activitat* pentru copii, atelier* pentru copii, atelier* de creați* pentru copii,
+      spectacol* pentru copii, teatr* pentru copii, eveniment* pentru copii, program* pentru copii,
+      pentru cei mici, pentru cei mai mici, pentru întreaga familie, pentru toată familia,
+      ziua familiei, weekend în familie, tabăr* pentru copii, taber* pentru copii,
+      petrecer* pentru copii, loc* de joac* pentru copii, ora poveștilor, ziua copilului,
+      ziua internațională a copilului, părinți și copii, serbar* copiilor, eveniment* pentru famili,
+      activitat* pentru famili, animator* pentru copii, teatr* de păpuși pentru copii,
+      școală după școală, școala după școală, crăciunul copiilor, kids party,
+    ]
+    neg: [
+      copii xerox, copie xerox, copii legalizate, copie legalizată, copii conforme, copie conformă,
+      copii conform cu originalul, copii după acte, copii după actele, copii după document,
+      copii după certificat, copii după buletin, copie după, copii ale actelor, copii ale documentelor,
+      copii ale$, copie de pe, copiile, copii certificate, copii simple, copie simplă, copia actului,
+      copia certificatului, copia cărții de identitate, în copie, copiilor de pe, legalizarea copiilor,
+      protecția copilului, dgaspc, centr* de plasament, asistent maternal, asistenți maternali,
+      alocați* de stat, alocați* de stat pentru copii, alocați* pentru copii,
+      indemnizați* pentru creșter* copilului,
+      concedi* pentru creșter* copilului, creșterea copilului, pensi* de întreținere, custodi, adopți,
+      violență domestică, violenței domestice, tichete sociale, tichet* de creș, stimulent educațional,
+      burs* social, copii aflați în dificultate, centru de zi, medic de familie, medicul de familie,
+      medici de familie, medicina de familie, medicină de familie, planificare familială,
+      planificarea familială, pediatri, stomatologie pediatrică, vaccinar, pensiun* familial,
+      afacer* de familie, firm* de familie, afacere familială, restaurant familial, camer* familial,
+      camer* de familie, cameră family, pătuț, pătu* pentru copii, pat pentru copii, paturi pentru copii,
+      copii gratuit,
+      copiii gratuit, copiii sub, copiii până la, meniu pentru copii, meniul pentru copii, meniu copii,
+      îmbrăcămint* copii, îmbrăcămint* pentru copii, încălțămint* copii, încălțămint* pentru copii,
+      haine copii, haine pentru copii, jucări, scaun* auto, cărucio, produse pentru copii,
+      dreptul familiei, codul familiei, avocat, divorț, partaj, succesiun, jocuri de noroc, păcănel,
+      cazino, casino, pariuri sportive, club de noapte, program* de lucru, program* cu publicul,
+      program* de funcționare, program* de audiențe, program* de vizitare, programul instituției,
+      programul grădiniței, programul școlii, program* zilnic,
+      program prelungit, program normal, program săptămânal, gpp$, gpn$, programar, programator,
+      concurs* pentru ocupar, concurs* de ocupar, scoate la concurs, scoase la concurs,
+      concurs* de recrutar, concurs* de director, concurs* pentru director, concurs* director,
+      concurs* de titularizar, înscrier* în clasa pregătitoare, înscrier* în învățământul,
+      înscrier* la grădiniț, reînscrier, cerer* de înscrier, atelier auto, atelier mecanic,
+      atelier service, atelier* de reparați, atelier* de croitorie, atelier* școlar,
+      obiect* de activitate, domeni* de activitate, activitate economică, activități economice,
+      familiariz, dosar* de înscrier, fiș* de înscrier, perioad* de înscrier, calendar* înscrier,
+    ]
+    weak_only: [
+      elevi$, elevii$, elevilor$, junior, tineri$, tinerii$, tinerilor$, tineret$, școala altfel,
+      săptămâna verde, noaptea muzeelor, ziua educației, ziua culturii naționale, ziua școlii,
+      serbar* de sfârșit de an,
+    ]
+
+  hu:
+    description: >-
+      Hungarian (RO: Harghita, Covasna, Mureș, Bihor, Satu Mare, Sălaj, Cluj; RS: Vojvodina).
+      Native-review additions (táncház, gyerekszínház) and NEGs ('családi ház' = detached house,
+      'családi pótlék', családorvos, gyermekvédelem).
+    aud: [
+      gyerek, gyermek, kicsik, óvodás, iskolás, család, szülők$, szülőknek$, szülők és gyerekek,
+      kisgyermekes, kisgyerekes családok, apróság, gyerekeknek szóló, gyermekek számára, babák$,
+      baba-mama,
+    ]
+    act: [
+      foglalkozás, kézműves foglalkozás, játszóház, bábszínház, bábelőadás, mesedélután, meseóra, tábor,
+      nyári tábor, napközis tábor, születésnap, szülinap, zsúr, mikulás, farsang, rendezvény, program,
+      esemény, műhely, előadás, vetélkedő, kincskeresés, táncház, gyerekszínház, gyermekszínház,
+      ünnepség, alkotóház, olvasótábor, játszótér,
+    ]
+    strong: [
+      gyerekprogram, gyermekprogram, program* gyerekeknek, program* gyermekeknek, családi nap,
+      családi program, gyereknap, gyermeknap, játszóház, bábelőadás, nyári tábor, szülinapi zsúr,
+      születésnapi zsúr, családi délután, családi hétvége,
+    ]
+    neg: [
+      családorvos, gyermekvédel, családi ház, családi házak, családi pótlék, családi vállalkozás,
+      családi panzió, gyermekorvos, gyermekgondozás,
+    ]

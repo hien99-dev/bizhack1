@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /galerija
+
+Sitemap: https://igraonica-zeka.rs/sitemap.xml

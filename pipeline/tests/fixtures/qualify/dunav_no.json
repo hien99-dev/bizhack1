@@ -1,0 +1,6 @@
+{"evidence": [
+  {"source_url": "https://hoteldunavskicvet.rs/", "quote_orig": "Porodične sobe imaju bračni krevet i dva dodatna ležaja.", "quote_en": "Family rooms have a double bed and two extra beds.", "event_date": null},
+  {"source_url": "https://hoteldunavskicvet.rs/", "quote_orig": "Dečji krevetac obezbeđujemo na zahtev.", "quote_en": "A baby cot is provided on request.", "event_date": null}
+ ],
+ "audience": ["families"], "event_types": [], "last_event_date": null,
+ "rationale": "Only family rooms and a baby cot: amenities, no kids' events.", "verdict": "no", "confidence": 0.88}

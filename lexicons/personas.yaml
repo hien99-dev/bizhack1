@@ -1,0 +1,910 @@
+# Decision-maker persona titles per country -> persona key -> tier (T1 head / T2 functional / T3 staff).
+# Source: docs/research/03-architecture-synthesis.txt S0 (c) persona map and
+# 02-balkans-recommendations.txt section G (decision-maker role lexicon).
+#
+# Matching (PersonaPack.match_title): role strings and titles are normalised alike (Cyrillic ->
+# Latin, diacritics folded, đ -> dj|d, intra-word hyphens dropped: 'kustos-pedagog' -> kustospedagog,
+# so both spellings are listed). Titles match at a word start with a free suffix on the last word
+# ('direktor' also hits direktora/direktorka/direktorica); keys < 4 chars ('PR') are whole-word.
+# The LONGEST matching title wins, so 'zamenik direktora' (T2) beats 'direktor' (T1) and
+# 'direktor marketinga' is marketing. A title key may belong to only one persona per country.
+# excluded_titles: never contact targets (animators); a winning excluded title yields no persona.
+#
+# BA / MK / SI / AL / XK come from 02-balkans-recommendations.txt section G; BG / GR / RO from
+# docs/research/04-bg-gr-ro-country-packs.md persona_titles AS CORRECTED by the native review:
+# - BG: 'секретар' of a читалище is the salaried operational head (T1, often the best first
+#   contact) but 'секретарка' means an office assistant (T3); 'председател на настоятелството' is T1
+#   for chitalishta only (in 'Настоятелство към ДГ/училище' parent boards it is a volunteer).
+#   'уредник' heads 122 of the 176 register museums. Women are usually still 'уредник'/'директор'.
+# - GR: titles are listed as stems where the genitive is shorter ('Διευθυντή' matches Διευθυντής and
+#   Διευθυντή); women often carry the masculine title, so gender comes from the name, never the title.
+#   'Με εξουσιοδότηση', 'Με εντολή Δημάρχου' (delegated clerks) and 'Εκκαθαριστής' (liquidator) are
+#   excluded; council presidents / members are T3.
+# - RO: women are usually still 'manager'/'specialist' (manageră/specialistă dropped); 'muzeograf' is
+#   a job grade (T3) unless paired with educație; 'consilier școlar' (school psychologist), 'diriginte',
+#   'conservator', 'restaurator', 'cenzor', liquidators are excluded. For communal libraries the single
+#   'bibliotecar' is effectively the head: upstream logic may promote the librarian persona to T1 there.
+# Hungarian (RO/RS minority) titles are in the RO pack; Albanian titles are in the MK and XK packs.
+version: 1
+description: Persona packs for all 11 Balkan country packs (kids & family event campaigns)
+
+countries:
+  RS:
+    personas:
+      head:
+        tier: T1
+        description: Head of the institution / company
+        titles: [
+          direktor, direktorka, директор, директорка, upravnik, upravnica, управник, управница,
+          v.d. direktora, в.д. директора, v.d. direktorke, vršilac dužnosti direktora, вршилац дужности директора,
+          vršiteljka dužnosti direktora, generalni direktor, generalna direktorka, генерални директор,
+          izvršni direktor, izvršna direktorka, извршни директор,
+        ]
+      owner:
+        tier: T1
+        description: Owner / founder (private venues, play centres)
+        titles: [vlasnik, vlasnica, власник, власница, suvlasnik, suvlasnica, osnivač, osnivačica, оснивач]
+      manager:
+        tier: T1
+        description: Venue / hotel manager (general manager; in small venues the bare 'menadžer' runs it)
+        titles: [
+          generalni menadžer, generalna menadžerka, генерални менаџер, general manager, menadžer hotela,
+          menadžerka hotela, менаџер хотела, hotel manager, upravnik hotela, upravnica hotela, управник хотела,
+          menadžer objekta, menadžerka objekta, менаџер објекта, menadžer, менаџер, manager,
+        ]
+      association_head:
+        tier: T1
+        description: Chair of an association (udruženje)
+        titles: [predsednik, predsednica, председник, председница, predsednik udruženja, predsednica udruženja]
+      secretary:
+        tier: T1
+        description: Association secretary (statutory contact)
+        titles: [sekretar, sekretarka, секретар, секретарка, generalni sekretar, generalna sekretarka]
+      deputy_head:
+        tier: T2
+        titles: [
+          zamenik direktora, zamenica direktora, заменик директора, заменица директора, pomoćnik direktora,
+          pomoćnica direktora, помоћник директора, potpredsednik, potpredsednica, потпредседник,
+        ]
+      department_head:
+        tier: T2
+        titles: [rukovodilac, руководилац, rukovoditeljka, šef odeljenja, šefica odeljenja, načelnik, načelnica, начелник]
+      marketing_pr:
+        tier: T2
+        titles: [
+          menadžer marketinga, menadžerka marketinga, менаџер маркетинга, rukovodilac marketinga,
+          руководилац маркетинга, direktor marketinga, direktorka marketinga, директор маркетинга,
+          marketing menadžer, marketing menadžerka, marketing manager, PR, PR menadžer, PR menadžerka,
+          PR manager, odnosi sa javnošću, odnosi s javnošću, односи са јавношћу, portparol, portparolka,
+          портпарол, saradnik za odnose sa javnošću, saradnica za odnose sa javnošću,
+        ]
+      mall_manager:
+        tier: T2
+        description: Shopping-centre management
+        titles: [
+          upravnik tržnog centra, upravnica tržnog centra, управник тржног центра, menadžer tržnog centra,
+          menadžerka tržnog centra, менаџер тржног центра, center manager, centar menadžer, mall manager,
+        ]
+      program_events:
+        tier: T2
+        description: Programme / events owners
+        titles: [
+          urednik dečjeg programa, urednica dečjeg programa, уредник дечјег програма, уредница дечјег програма,
+          urednik programa, urednica programa, уредник програма, programski direktor, programska direktorka,
+          програмски директор, koordinator programa, koordinatorka programa, координатор програма,
+          organizator događaja, organizatorka događaja, организатор догађаја, organizator manifestacija,
+          организатор манифестација, menadžer događaja, event manager, event menadžer,
+          koordinator događaja, koordinatorka događaja, координатор догађаја, event koordinator,
+          event koordinatorka, event coordinator, events coordinator, koordinator animacije,
+          koordinatorka animacije, координатор анимације, šef animacije, šefica animacije, шеф анимације,
+          menadžer animacije, menadžerka animacije, менаџер анимације, rukovodilac animacije,
+          руководилац анимације, animation manager, head of animation,
+        ]
+      sales:
+        tier: T2
+        description: Sales / commercial (hotel group sales, birthday-package bookings)
+        titles: [
+          menadžer prodaje, menadžerka prodaje, менаџер продаје, šef prodaje, šefica prodaje, шеф продаје,
+          direktor prodaje, direktorka prodaje, директор продаје, rukovodilac prodaje, руководилац продаје,
+          sales manager, sales menadžer, sales menadžerka, komercijalista, komercijalistkinja, комерцијалиста,
+          komercijalni direktor, komercijalna direktorka, комерцијални директор,
+        ]
+      museum_educator:
+        tier: T2
+        titles: [muzejski pedagog, музејски педагог, kustos pedagog, kustos-pedagog, кустос педагог, кустос-педагог, muzejski edukator]
+      children_librarian:
+        tier: T2
+        titles: [
+          bibliotekar dečjeg odeljenja, bibliotekarka dečjeg odeljenja, библиотекар дечјег одељења,
+          библиотекарка дечјег одељења, bibliotekar na dečjem odeljenju, bibliotekarka na dečjem odeljenju,
+        ]
+      school_pedagogue:
+        tier: T2
+        titles: [školski pedagog, школски педагог, pedagog škole, pedagog, педагог, pedagoškinja]
+      playroom_manager:
+        tier: T2
+        titles: [menadžer igraonice, menadžerka igraonice, менаџер играонице, rukovodilac igraonice]
+      staff:
+        tier: T3
+        description: Other staff
+        titles: [
+          saradnik, saradnica, сарадник, сарадница, referent, referentkinja, референт, asistent, asistentkinja,
+          bibliotekar, bibliotekarka, библиотекар, kustos, kustoskinja, кустос, nastavnik, nastavnica,
+          наставник, učitelj, učiteljica, учитељ, vaspitač, vaspitačica, васпитач, tehnički sekretar,
+          tehnička sekretarka, технички секретар,
+        ]
+    excluded_titles: [animator, animatorka, аниматор, аниматорка]
+
+  HR:
+    personas:
+      head:
+        tier: T1
+        titles: [
+          ravnatelj, ravnateljica, direktor, direktorica, v.d. ravnatelja, v.d. ravnateljice, v.d. direktora,
+          v.d. direktorice, vršitelj dužnosti ravnatelja, vršiteljica dužnosti ravnatelja,
+          vršitelj dužnosti ravnateljice, vršiteljica dužnosti ravnateljice, izvršni direktor,
+          izvršna direktorica, upravitelj, upraviteljica, glavni direktor, glavna direktorica,
+        ]
+      owner:
+        tier: T1
+        titles: [vlasnik, vlasnica, suvlasnik, suvlasnica, osnivač, osnivačica]
+      association_head:
+        tier: T1
+        titles: [predsjednik, predsjednica, predsjednik udruge, predsjednica udruge]
+      secretary:
+        tier: T1
+        description: Association secretary (tajnik udruge)
+        titles: [tajnik, tajnica, tajnik udruge, tajnica udruge, glavni tajnik, glavna tajnica]
+      deputy_head:
+        tier: T2
+        titles: [
+          zamjenik ravnatelja, zamjenica ravnatelja, zamjenik ravnateljice, zamjenica ravnateljice,
+          pomoćnik ravnatelja, pomoćnica ravnatelja, pomoćnik ravnateljice, pomoćnica ravnateljice,
+          zamjenik direktora, zamjenica direktora, pomoćnik direktora, pomoćnica direktora,
+          dopredsjednik, dopredsjednica, potpredsjednik, potpredsjednica,
+        ]
+      department_head:
+        tier: T2
+        titles: [pročelnik, pročelnica, voditelj odjela, voditeljica odjela, voditelj službe, voditeljica službe]
+      marketing_pr:
+        tier: T2
+        titles: [
+          voditelj marketinga, voditeljica marketinga, menadžer marketinga, menadžerica marketinga,
+          direktor marketinga, direktorica marketinga, marketing menadžer, marketing menadžerica,
+          marketing manager, PR, PR menadžer, PR menadžerica, PR manager, odnosi s javnošću,
+          voditelj odnosa s javnošću, voditeljica odnosa s javnošću, glasnogovornik, glasnogovornica,
+          stručnjak za odnose s javnošću, stručnjakinja za odnose s javnošću,
+        ]
+      mall_manager:
+        tier: T2
+        titles: [
+          voditelj centra, voditeljica centra, upravitelj trgovačkog centra, upraviteljica trgovačkog centra,
+          voditelj trgovačkog centra, voditeljica trgovačkog centra, menadžer trgovačkog centra,
+          menadžerica trgovačkog centra, center manager, centar menadžer, mall manager,
+        ]
+      program_events:
+        tier: T2
+        titles: [
+          urednik dječjeg programa, urednica dječjeg programa, urednik programa, urednica programa,
+          programski direktor, programska direktorica, voditelj programa, voditeljica programa,
+          voditelj dječjeg programa, voditeljica dječjeg programa, koordinator programa,
+          koordinatorica programa, organizator događanja, organizatorica događanja,
+          organizator manifestacija, organizatorica manifestacija, event manager, event menadžer,
+        ]
+      museum_educator:
+        tier: T2
+        titles: [
+          muzejski pedagog, muzejska pedagoginja, kustos pedagog, kustos-pedagog, kustosica pedagoginja,
+          kustosica-pedagoginja, muzejski edukator, muzejska edukatorica,
+        ]
+      children_librarian:
+        tier: T2
+        titles: [
+          dječji knjižničar, dječja knjižničarka, knjižničar dječjeg odjela, knjižničarka dječjeg odjela,
+          voditelj dječjeg odjela, voditeljica dječjeg odjela,
+        ]
+      school_pedagogue:
+        tier: T2
+        titles: [
+          školski pedagog, školska pedagoginja, pedagog, pedagoginja, stručni suradnik pedagog,
+          stručna suradnica pedagoginja,
+        ]
+      playroom_manager:
+        tier: T2
+        titles: [voditelj igraonice, voditeljica igraonice, menadžer igraonice, menadžerica igraonice]
+      staff:
+        tier: T3
+        titles: [
+          suradnik, suradnica, stručni suradnik, stručna suradnica, referent, referentica, administrator,
+          administratorica, knjižničar, knjižničarka, kustos, kustosica, učitelj, učiteljica, nastavnik,
+          nastavnica, odgajatelj, odgajateljica, administrativni tajnik, administrativna tajnica,
+        ]
+    excluded_titles: [animator, animatorica, animatorka]
+
+  ME:
+    personas:
+      head:
+        tier: T1
+        titles: [
+          direktor, direktorica, direktorka, директор, директорица, upravnik, upravnica, управник,
+          v.d. direktora, в.д. директора, v.d. direktorice, vršilac dužnosti direktora,
+          vršiteljka dužnosti direktora, izvršni direktor, izvršna direktorica, извршни директор,
+          generalni direktor, generalna direktorica,
+        ]
+      owner:
+        tier: T1
+        titles: [vlasnik, vlasnica, власник, suvlasnik, osnivač, osnivačica, оснивач]
+      association_head:
+        tier: T1
+        titles: [
+          predsjednik, predsjednica, предсједник, предсједница, predsjednik udruženja,
+          predsjednica udruženja, predsjednik nevladine organizacije, predsjednica nevladine organizacije,
+        ]
+      secretary:
+        tier: T1
+        titles: [sekretar, sekretarka, секретар, generalni sekretar, generalna sekretarka]
+      deputy_head:
+        tier: T2
+        titles: [
+          zamjenik direktora, zamjenica direktora, замјеник директора, pomoćnik direktora,
+          pomoćnica direktora, помоћник директора, potpredsjednik, potpredsjednica,
+        ]
+      department_head:
+        tier: T2
+        titles: [rukovodilac, руководилац, rukovoditeljka, šef odjeljenja, šefica odjeljenja, načelnik, načelnica]
+      marketing_pr:
+        tier: T2
+        titles: [
+          menadžer marketinga, menadžerka marketinga, menadžerica marketinga, rukovodilac marketinga,
+          direktor marketinga, direktorica marketinga, marketing menadžer, marketing manager, PR,
+          PR menadžer, PR menadžerka, PR manager, odnosi s javnošću, odnosi sa javnošću, portparol,
+          portparolka, službenik za odnose s javnošću, službenica za odnose s javnošću,
+        ]
+      mall_manager:
+        tier: T2
+        titles: [
+          upravnik tržnog centra, upravnica tržnog centra, menadžer tržnog centra, menadžerka tržnog centra,
+          menadžer centra, center manager, mall manager,
+        ]
+      program_events:
+        tier: T2
+        titles: [
+          urednik dječjeg programa, urednica dječjeg programa, urednik dječijeg programa,
+          urednica dječijeg programa, urednik programa, urednica programa, programski direktor,
+          programska direktorica, koordinator programa, koordinatorka programa, koordinatorica programa,
+          organizator događaja, organizatorka događaja, organizator manifestacija, event manager,
+        ]
+      museum_educator:
+        tier: T2
+        titles: [muzejski pedagog, музејски педагог, kustos pedagog, kustos-pedagog, muzejski edukator]
+      children_librarian:
+        tier: T2
+        titles: [
+          bibliotekar dječjeg odjeljenja, bibliotekarka dječjeg odjeljenja, dječji bibliotekar,
+          dječija bibliotekarka, bibliotekar na dječjem odjeljenju,
+        ]
+      school_pedagogue:
+        tier: T2
+        titles: [školski pedagog, школски педагог, pedagog škole, pedagog, педагог, pedagoškinja]
+      playroom_manager:
+        tier: T2
+        titles: [menadžer igraonice, menadžerka igraonice, rukovodilac igraonice]
+      staff:
+        tier: T3
+        titles: [
+          saradnik, saradnica, сарадник, referent, referentkinja, bibliotekar, bibliotekarka, библиотекар,
+          kustos, kustoskinja, nastavnik, nastavnica, наставник, učitelj, učiteljica, vaspitač, vaspitačica,
+          tehnički sekretar, tehnička sekretarka,
+        ]
+    excluded_titles: [animator, animatorka, animatorica, аниматор]
+
+  BA:
+    personas:
+      head:
+        tier: T1
+        titles: [
+          direktor, direktorica, direktorka, директор, директорица, ravnatelj, ravnateljica, v.d. direktora,
+          в.д. директора, v.d. direktorice, v.d. ravnatelja, vršilac dužnosti direktora, izvršni direktor,
+          izvršna direktorica, generalni direktor, generalna direktorica, upravitelj, upraviteljica,
+          upravnik, upravnica, управник,
+        ]
+      owner:
+        tier: T1
+        titles: [vlasnik, vlasnica, власник, suvlasnik, suvlasnica, osnivač, osnivačica, оснивач]
+      association_head:
+        tier: T1
+        titles: [
+          predsjednik, predsjednica, предсједник, предсједница, predsjednik udruženja, predsjednica udruženja,
+          predsjednik udruge, predsjednica udruge, predsjednik kluba, predsjednica kluba,
+        ]
+      secretary:
+        tier: T1
+        titles: [sekretar, sekretarka, секретар, tajnik, tajnica, generalni sekretar, generalna sekretarka]
+      mayor:
+        tier: T1
+        description: Municipal head (načelnik općine/opštine, gradonačelnik)
+        titles: [
+          načelnik općine, načelnica općine, načelnik opštine, načelnica opštine, начелник општине,
+          gradonačelnik, gradonačelnica, градоначелник,
+        ]
+      deputy_mayor:
+        tier: T1
+        titles: [zamjenik načelnika, zamjenica načelnika, zamjenik gradonačelnika, zamjenica gradonačelnika]
+      deputy_head:
+        tier: T2
+        titles: [
+          zamjenik direktora, zamjenica direktora, замјеник директора, pomoćnik direktora, pomoćnica direktora,
+          помоћник директора, zamjenik ravnatelja, potpredsjednik, potpredsjednica, dopredsjednik,
+        ]
+      department_head:
+        tier: T2
+        titles: [
+          načelnik, načelnica, начелник, rukovodilac, руководилац, šef odjeljenja, šefica odjeljenja,
+          šef službe, voditelj odjela, voditeljica odjela,
+        ]
+      marketing_pr:
+        tier: T2
+        titles: [
+          menadžer marketinga, menadžerica marketinga, direktor marketinga, direktorica marketinga,
+          marketing menadžer, marketing manager, PR, PR menadžer, PR manager, odnosi s javnošću,
+          odnosi sa javnošću, односи с јавношћу, portparol, glasnogovornik, glasnogovornica,
+        ]
+      mall_manager:
+        tier: T2
+        titles: [menadžer tržnog centra, upravnik tržnog centra, menadžer centra, center manager, mall manager]
+      program_events:
+        tier: T2
+        titles: [
+          urednik programa, urednica programa, urednik dječijeg programa, urednica dječijeg programa,
+          urednik dječjeg programa, koordinator programa, koordinatorica programa, koordinatorka programa,
+          koordinator, koordinatorica, organizator događaja, organizatorica događaja, event manager,
+          programski direktor,
+        ]
+      museum_educator:
+        tier: T2
+        titles: [muzejski pedagog, kustos pedagog, kustos-pedagog, muzejski edukator]
+      children_librarian:
+        tier: T2
+        titles: [bibliotekar dječijeg odjeljenja, bibliotekarka dječijeg odjeljenja, bibliotekar dječjeg odjela]
+      school_pedagogue:
+        tier: T2
+        titles: [pedagog, pedagogica, педагог, školski pedagog, psiholog]
+      playroom_manager:
+        tier: T2
+        titles: [menadžer igraonice, voditelj igraonice, voditeljica igraonice]
+      staff:
+        tier: T3
+        titles: [
+          saradnik, saradnica, suradnik, suradnica, сарадник, referent, referentica, bibliotekar,
+          bibliotekarka, библиотекар, kustos, nastavnik, nastavnica, наставник, učitelj, učiteljica,
+          odgajatelj, odgajateljica, vaspitač, vaspitačica, васпитач,
+        ]
+    excluded_titles: [animator, animatorica, animatorka, аниматор]
+
+  MK:
+    personas:
+      head:
+        tier: T1
+        titles: [
+          директор, директорка, в.д. директор, вршител на должноста директор, извршен директор,
+          генерален директор, управител, управителка, direktor, direktorka, drejtor, drejtoreshë,
+        ]
+      owner:
+        tier: T1
+        titles: [сопственик, сопственичка, основач, основачка, sopstvenik, pronar, pronare]
+      association_head:
+        tier: T1
+        titles: [претседател, претседателка, претседател на здружение, pretsedatel, претседател на клуб, kryetar, kryetare]
+      secretary:
+        tier: T1
+        titles: [секретар, секретарка, генерален секретар]
+      mayor:
+        tier: T1
+        titles: [градоначалник, градоначалничка, gradonacalnik, kryetar i komunës, kryetare e komunës]
+      deputy_mayor:
+        tier: T1
+        titles: [заменик-градоначалник, заменик градоначалник, заменик на градоначалникот]
+      deputy_head:
+        tier: T2
+        titles: [заменик-директор, заменик директор, помошник директор, потпретседател, zëvendësdrejtor]
+      department_head:
+        tier: T2
+        titles: [раководител, раководителка, раководител на одделение, шеф на одделение, началник]
+      manager:
+        tier: T2
+        description: Generic manager / venue manager
+        titles: [менаџер, менаџерка, menadzer, menaxher, menaxhere]
+      marketing_pr:
+        tier: T2
+        titles: [
+          менаџер за маркетинг, маркетинг менаџер, маркетинг менаџерка, менаџер за односи со јавноста,
+          односи со јавноста, портпарол, PR, PR менаџер, marketing manager,
+        ]
+      mall_manager:
+        tier: T2
+        titles: [менаџер на трговски центар, менаџер на центар, center manager, mall manager]
+      program_events:
+        tier: T2
+        titles: [
+          координатор, координаторка, координатор на програма, координатор на програми, уредник на програма,
+          програмски директор, организатор на настани, менаџер за настани, event manager, koordinator,
+          koordinatore,
+        ]
+      museum_educator:
+        tier: T2
+        titles: [музејски педагог, кустос педагог, кустос-педагог]
+      school_pedagogue:
+        tier: T2
+        titles: [педагог, педагошка, психолог, стручен соработник]
+      staff:
+        tier: T3
+        titles: [
+          соработник, соработничка, референт, библиотекар, библиотекарка, кустос, наставник, наставничка,
+          воспитувач, воспитувачка, учител, учителка, mësues, mësuese, edukatore,
+        ]
+    excluded_titles: [аниматор, аниматорка, animator, animatore]
+
+  SI:
+    personas:
+      head:
+        tier: T1
+        titles: [
+          ravnatelj, ravnateljica, direktor, direktorica, v.d. direktorja, v.d. direktorice,
+          v.d. ravnatelja, v.d. ravnateljice, vršilec dolžnosti direktorja, generalni direktor,
+          generalna direktorica, poslovodja, poslovodkinja, upravnik, upravnica,
+        ]
+      owner:
+        tier: T1
+        titles: [lastnik, lastnica, solastnik, solastnica, ustanovitelj, ustanoviteljica, zastopnik, zastopnica]
+      association_head:
+        tier: T1
+        titles: [predsednik, predsednica, predsednik društva, predsednica društva, predsednik kluba, predsednica kluba]
+      secretary:
+        tier: T1
+        titles: [tajnik, tajnica, tajnik društva, tajnica društva, generalni sekretar, generalna sekretarka]
+      mayor:
+        tier: T1
+        titles: [župan, županja]
+      deputy_mayor:
+        tier: T1
+        titles: [podžupan, podžupanja]
+      deputy_head:
+        tier: T2
+        titles: [
+          pomočnik ravnatelja, pomočnica ravnatelja, pomočnik ravnateljice, pomočnica ravnateljice,
+          namestnik direktorja, namestnica direktorja, podpredsednik, podpredsednica,
+        ]
+      department_head:
+        tier: T2
+        titles: [vodja oddelka, vodja službe, vodja sektorja, vodja enote, vodja]
+      marketing_pr:
+        tier: T2
+        titles: [
+          vodja marketinga, marketing manager, PR, odnosi z javnostmi, služba za odnose z javnostmi,
+          predstavnik za odnose z javnostmi, predstavnica za odnose z javnostmi, vodja komuniciranja,
+        ]
+      mall_manager:
+        tier: T2
+        titles: [vodja nakupovalnega centra, upravnik nakupovalnega centra, center manager, mall manager]
+      program_events:
+        tier: T2
+        titles: [
+          vodja programa, vodja programov, programski vodja, programska vodja, organizator prireditev,
+          organizatorka prireditev, vodja prireditev, koordinator programa, koordinatorka programa,
+          koordinator, koordinatorka, producent, producentka, kulturni organizator, kulturna organizatorka,
+          event manager,
+        ]
+      museum_educator:
+        tier: T2
+        titles: [muzejski pedagog, muzejska pedagoginja, kustos pedagog, kustosinja pedagoginja, muzejski edukator]
+      children_librarian:
+        tier: T2
+        titles: [
+          vodja mladinskega oddelka, mladinska knjižničarka, mladinski knjižničar,
+          knjižničarka na mladinskem oddelku, knjižničar na mladinskem oddelku,
+        ]
+      school_pedagogue:
+        tier: T2
+        titles: [pedagog, pedagoginja, svetovalni delavec, svetovalna delavka, psiholog, psihologinja]
+      playroom_manager:
+        tier: T2
+        titles: [vodja igralnice, upravnik igralnice]
+      staff:
+        tier: T3
+        titles: [
+          sodelavec, sodelavka, referent, referentka, knjižničar, knjižničarka, kustos, kustosinja, učitelj,
+          učiteljica, vzgojitelj, vzgojiteljica, strokovni sodelavec, strokovna sodelavka,
+        ]
+    excluded_titles: [animator, animatorka]
+
+  AL:
+    personas:
+      head:
+        tier: T1
+        titles: [
+          drejtor, drejtore, drejtoreshë, drejtor ekzekutiv, drejtore ekzekutive, drejtor i përgjithshëm,
+          drejtore e përgjithshme, administrator, administratore, ushtrues detyre i drejtorit,
+        ]
+      owner:
+        tier: T1
+        titles: [pronar, pronare, bashkëpronar, themelues, themeluese, bashkëthemelues]
+      association_head:
+        tier: T1
+        titles: [kryetar, kryetare, kryetar i shoqatës, kryetare e shoqatës, president, presidente]
+      secretary:
+        tier: T1
+        titles: [sekretar i përgjithshëm, sekretare e përgjithshme]
+      mayor:
+        tier: T1
+        titles: [kryetar i bashkisë, kryetare e bashkisë, kryebashkiak]
+      deputy_mayor:
+        tier: T1
+        titles: [zëvendëskryetar i bashkisë, zëvendëskryetare e bashkisë, nënkryetar i bashkisë]
+      deputy_head:
+        tier: T2
+        titles: [zëvendësdrejtor, zëvendësdrejtore, zv. drejtor, zv. drejtore, nëndrejtor, zëvendëskryetar, zëvendëskryetare, nënkryetar]
+      department_head:
+        tier: T2
+        titles: [përgjegjës sektori, përgjegjëse sektori, shef sektori, shefe sektori, drejtor drejtorie]
+      manager:
+        tier: T2
+        titles: [menaxher, menaxhere, manager]
+      marketing_pr:
+        tier: T2
+        titles: [
+          menaxher marketingu, menaxhere marketingu, përgjegjës marketingu, përgjegjëse marketingu,
+          marrëdhënie me publikun, zëdhënës, zëdhënëse, marketing manager, PR,
+        ]
+      mall_manager:
+        tier: T2
+        titles: [menaxher i qendrës tregtare, drejtor i qendrës tregtare, center manager, mall manager]
+      program_events:
+        tier: T2
+        titles: [
+          koordinator, koordinatore, koordinator programi, koordinatore programi, koordinator programesh,
+          organizator eventesh, organizatore eventesh, menaxher eventesh, event manager,
+        ]
+      school_pedagogue:
+        tier: T2
+        titles: [psikolog, psikologe, punonjës social, punonjëse sociale]
+      staff:
+        tier: T3
+        titles: [mësues, mësuese, edukator, edukatore, bibliotekar, bibliotekare, specialist, specialiste, punonjës, punonjëse]
+    excluded_titles: [animator, animatore, animatorë]
+
+  XK:
+    personas:
+      head:
+        tier: T1
+        titles: [
+          drejtor, drejtore, drejtoreshë, drejtor ekzekutiv, drejtore ekzekutive, drejtor i përgjithshëm,
+          drejtore e përgjithshme, ushtrues detyre i drejtorit, direktor, direktorka, директор,
+        ]
+      owner:
+        tier: T1
+        titles: [pronar, pronare, bashkëpronar, themelues, themeluese, vlasnik, власник]
+      association_head:
+        tier: T1
+        titles: [kryetar, kryetare, kryetar i shoqatës, kryetare e shoqatës, president, presidente, predsednik, председник]
+      secretary:
+        tier: T1
+        titles: [sekretar i përgjithshëm, sekretare e përgjithshme]
+      mayor:
+        tier: T1
+        titles: [kryetar i komunës, kryetare e komunës, predsednik opštine, председник општине]
+      deputy_mayor:
+        tier: T1
+        titles: [nënkryetar i komunës, nënkryetare e komunës, zëvendëskryetar i komunës, zëvendëskryetare e komunës]
+      deputy_head:
+        tier: T2
+        titles: [zëvendësdrejtor, zëvendësdrejtore, zv. drejtor, zv. drejtore, nënkryetar, nënkryetare, zëvendëskryetar]
+      department_head:
+        tier: T2
+        titles: [drejtor i drejtorisë, drejtore e drejtorisë, udhëheqës sektori, udhëheqëse sektori, shef sektori]
+      manager:
+        tier: T2
+        titles: [menaxher, menaxhere, manager]
+      marketing_pr:
+        tier: T2
+        titles: [
+          menaxher marketingu, menaxhere marketingu, përgjegjës marketingu, marrëdhënie me publikun,
+          zyrtar për informim, zyrtare për informim, zëdhënës, zëdhënëse, marketing manager, PR,
+        ]
+      mall_manager:
+        tier: T2
+        titles: [menaxher i qendrës tregtare, center manager, mall manager]
+      program_events:
+        tier: T2
+        titles: [
+          koordinator, koordinatore, koordinator programi, koordinatore programi, organizator eventesh,
+          organizatore eventesh, menaxher eventesh, event manager,
+        ]
+      school_pedagogue:
+        tier: T2
+        titles: [pedagog shkolle, pedagoge shkolle, psikolog, psikologe]
+      staff:
+        tier: T3
+        titles: [mësues, mësuese, edukator, edukatore, bibliotekar, bibliotekare, zyrtar, zyrtare, punonjës, punonjëse]
+    excluded_titles: [animator, animatore, animatorë]
+
+  BG:
+    personas:
+      head:
+        tier: T1
+        description: Head of a school, kindergarten (директор на ДГ), museum, library, ЦПЛР/ОДК, theatre, company
+        titles: [
+          директор, директорка, и.д. директор, и.д. директора, временно изпълняващ длъжността директор,
+          ВрИД, вр. и.д., в.и.д., изпълнителен директор, генерален директор, генерален мениджър,
+          управител, управителка, управител на хотел, директор на хотел, управител на детски център,
+        ]
+      curator:
+        tier: T1
+        description: Museum/gallery curator; heads small museums (122 of 176 register contacts)
+        titles: [уредник, главен уредник, уредничка]
+      chitalishte_chair:
+        tier: T1
+        description: >-
+          Chitalishte board chair (register 'Председател на Настоятелство'). T1 for НЧ only; for
+          'Настоятелство към ДГ/училище' parent boards the same title is a volunteer.
+        titles: [
+          председател на настоятелството, председател на настоятелство, председател на читалището,
+          председател на читалищното настоятелство, председател на нч,
+        ]
+      secretary:
+        tier: T1
+        description: Chitalishte secretary - salaried operational head; usually runs the programme
+        titles: [секретар, секретар на читалището, читалищен секретар, читалищна секретарка, секретар на нч]
+      association_head:
+        tier: T1
+        titles: [
+          председател, председателка, председател на ус, председател на управителния съвет, президент,
+          президент на клуба, председател на клуба,
+        ]
+      owner:
+        tier: T1
+        titles: [собственик, собственичка, съсобственик, основател, основателка, съосновател]
+      mayor:
+        tier: T1
+        titles: [кмет, кмет на община, кмет на кметство, кметски наместник]
+      deputy_mayor:
+        tier: T1
+        titles: [заместник-кмет, заместник кмет, зам.-кмет, зам. кмет]
+      deputy_head:
+        tier: T2
+        titles: [
+          заместник-директор, заместник директор, зам.-директор, зам. директор, помощник-директор,
+          помощник директор, ЗДУД, ЗДАСД, заместник-председател, заместник председател,
+        ]
+      department_head:
+        tier: T2
+        titles: [
+          директор на дирекция, началник отдел, н-к отдел, началник на отдел, завеждащ отдел,
+          ръководител отдел, главен експерт, гл. експерт,
+        ]
+      marketing_pr:
+        tier: T2
+        titles: [
+          маркетинг мениджър, мениджър маркетинг, мениджър маркетинг и реклама, мениджър маркетинг и PR,
+          PR, PR мениджър, връзки с обществеността, уредник връзки с обществеността, мениджър комуникации,
+          мениджър продажби, marketing manager,
+        ]
+      mall_manager:
+        tier: T2
+        titles: [
+          управител на търговски център, управител на мол, мениджър на търговски център, мениджър на мол,
+          center manager, mall manager,
+        ]
+      program_events:
+        tier: T2
+        titles: [
+          художествен ръководител, хореограф, хореографка, музикален ръководител, организатор, организаторка,
+          културен организатор, координатор, координаторка, мениджър проекти, ръководител проекти,
+          мениджър събития, event мениджър, event manager, ръководител на дейност по интереси,
+          ръководител на клуб, ръководител на школа, ръководител на състав, ръководител на ДЮШ,
+          директор на ДЮШ, координатор на ДЮШ, ръководител анимационен екип, мениджър анимация,
+          шеф анимация, програмен директор,
+        ]
+      museum_educator:
+        tier: T2
+        titles: [музеен педагог, уредник образователни програми, музейна педагогика]
+      children_librarian:
+        tier: T2
+        titles: [завеждащ детски отдел, завеждаща детски отдел, библиотекар в детски отдел, отдел детска литература]
+      librarian:
+        tier: T2
+        titles: [библиотекар, библиотекарка, главен библиотекар]
+      school_pedagogue:
+        tier: T2
+        titles: [педагогически съветник, главен учител, старши учител, училищен психолог]
+      sports_head:
+        tier: T2
+        titles: [спортен директор, треньор, треньорка, старши треньор, главен треньор, детски треньор]
+      staff:
+        tier: T3
+        titles: [
+          секретарка, учител, учителка, класен ръководител, учител ЦОУД, експерт, старши експерт,
+          ст. експерт, мл. експерт, младши експерт, екскурзовод, сътрудник, специалист,
+        ]
+    excluded_titles: [аниматор, аниматорка, прокурист, ликвидатор, синдик, член на проверителната комисия]
+
+  GR:
+    personas:
+      head:
+        tier: T1
+        description: Director / principal / head of a kindergarten (Προϊσταμένη) / statutory manager
+        titles: [
+          Διευθυντή, Διευθυντής, Διευθύντρια, Γενικός Διευθυντής, Γενική Διευθύντρια, Διευθύνων Σύμβουλος,
+          Διευθύνουσα Σύμβουλος, Διαχειριστής, Διαχειρίστρια, Νόμιμος Εκπρόσωπος, Νόμιμη Εκπρόσωπος,
+          Προϊστάμενος, Προϊσταμένη, Προϊσταμένου, Προϊσταμένη Νηπιαγωγείου, Καλλιτεχνικός Διευθυντής,
+          Καλλιτεχνική Διευθύντρια, Επιστημονικά Υπεύθυνος, Επιστημονικά Υπεύθυνη, Επιστημονικός Υπεύθυνος,
+          Επιστημονική Υπεύθυνη, Υπεύθυνος ΚΔΑΠ, Υπεύθυνη ΚΔΑΠ, Υπεύθυνος Παιδότοπου, Υπεύθυνη Παιδότοπου,
+          Διευθυντής Ξενοδοχείου, General Manager, Hotel Manager, Resort Manager, CEO,
+        ]
+      mayor:
+        tier: T1
+        titles: [Δήμαρχος, Δημάρχου, Περιφερειάρχης]
+      deputy_mayor:
+        tier: T1
+        description: Deputy mayor (target by portfolio - Παιδικής Ηλικίας, Παιδείας, Πολιτισμού, Αθλητισμού)
+        titles: [
+          Αντιδήμαρχος, Αντιδημάρχου, Αναπληρωτής Δήμαρχος, Αναπληρώτρια Δήμαρχος, Εντεταλμένος Δημοτικός Σύμβουλος,
+          Εντεταλμένη Δημοτική Σύμβουλος, Εντεταλμένος Σύμβουλος, Εντεταλμένη Σύμβουλος,
+        ]
+      association_head:
+        tier: T1
+        description: President / chair (association, club, Δ.Σ. of a municipal legal entity)
+        titles: [Πρόεδρος, Προέδρου, Πρόεδρος Δ.Σ., Πρόεδρος ΔΣ, Πρόεδρος του Δ.Σ., Πρόεδρος Διοικητικού Συμβουλίου, Προεδρεύων, Προεδρεύουσα]
+      secretary:
+        tier: T1
+        titles: [Γενικός Γραμματέας, Γενική Γραμματέας, Γενικός Γραμματέας Δήμου]
+      owner:
+        tier: T1
+        titles: [Ιδιοκτήτης, Ιδιοκτήτρια, Ιδρυτής, Ιδρύτρια, Συνιδρυτής, Συνιδρύτρια, Εταίρος, Ομόρρυθμος Εταίρος]
+      deputy_head:
+        tier: T2
+        titles: [Αντιπρόεδρος, Αντιπροέδρου, Υποδιευθυντής, Υποδιευθύντρια, Υποδιευθυντή]
+      department_head:
+        tier: T2
+        titles: [Προϊστάμενος Τμήματος, Προϊσταμένη Τμήματος, Προϊστάμενος Διεύθυνσης, Προϊσταμένη Διεύθυνσης, Προϊστάμενος Τμήματος Πολιτισμού, Προϊσταμένη Τμήματος Πολιτισμού]
+      board_member:
+        tier: T2
+        titles: [Ταμίας, Ειδικός Γραμματέας]
+      marketing_pr:
+        tier: T2
+        titles: [
+          Υπεύθυνος Marketing, Υπεύθυνη Marketing, Υπεύθυνος Μάρκετινγκ, Υπεύθυνη Μάρκετινγκ, Υπεύθυνος Επικοινωνίας,
+          Υπεύθυνη Επικοινωνίας, Υπεύθυνος Δημοσίων Σχέσεων, Υπεύθυνη Δημοσίων Σχέσεων, Δημόσιες Σχέσεις,
+          Γραφείο Τύπου, Υπεύθυνος Τύπου, Υπεύθυνη Τύπου, Υπεύθυνος Social Media, Υπεύθυνη Social Media,
+          Marketing Manager, Marketing & Communications Manager, Communications Manager, Brand Manager, PR Manager, PR,
+        ]
+      mall_manager:
+        tier: T2
+        titles: [Διευθυντής Εμπορικού Κέντρου, Διευθύντρια Εμπορικού Κέντρου, Center Manager, Mall Manager]
+      program_events:
+        tier: T2
+        titles: [
+          Υπεύθυνος Εκδηλώσεων, Υπεύθυνη Εκδηλώσεων, Υπεύθυνος Προγραμματισμού, Υπεύθυνη Προγραμματισμού,
+          Συντονιστής, Συντονίστρια, Συντονιστή, Animation Manager, Entertainment Manager, Kids Club Manager,
+          Event Manager, Guest Relations Manager,
+        ]
+      museum_educator:
+        tier: T2
+        titles: [
+          Μουσειοπαιδαγωγός, Υπεύθυνος Εκπαιδευτικών Προγραμμάτων, Υπεύθυνη Εκπαιδευτικών Προγραμμάτων,
+          Υπεύθυνος Τμήματος Εκπαίδευσης, Υπεύθυνη Τμήματος Εκπαίδευσης,
+        ]
+      children_librarian:
+        tier: T2
+        titles: [Υπεύθυνη Παιδικού Τμήματος, Υπεύθυνος Παιδικού Τμήματος]
+      librarian:
+        tier: T2
+        titles: [Βιβλιοθηκονόμος]
+      sports_head:
+        tier: T2
+        titles: [
+          Τεχνικός Διευθυντής, Τεχνική Διευθύντρια, Υπεύθυνος Ακαδημιών, Υπεύθυνη Ακαδημιών, Γενικός Αρχηγός,
+          Προπονητής, Προπονήτρια,
+        ]
+      council_member:
+        tier: T3
+        description: Non-executive (deprioritise)
+        titles: [
+          Πρόεδρος Δημοτικής Κοινότητας, Πρόεδρος Δημοτικού Συμβουλίου, Πρόεδρος Επιτροπής, Μέλος Δ.Σ.,
+          Μέλος ΔΣ, Δημοτικός Σύμβουλος, Δημοτική Σύμβουλος,
+        ]
+      staff:
+        tier: T3
+        titles: [Εκπαιδευτικός, Νηπιαγωγός, Δάσκαλος, Δασκάλα, Καθηγητής, Καθηγήτρια, Υπάλληλος, Γραμματέας, Διοικητικός Υπάλληλος]
+    excluded_titles: [Με εξουσιοδότηση, Με εντολή Δημάρχου, Εκκαθαριστής, Εκκαθαρίστρια, Εμψυχωτής, Εμψυχώτρια, animator]
+
+  RO:
+    personas:
+      head:
+        tier: T1
+        description: Director / manager (OUG 189/2008 public cultural institutions) / statutory administrator
+        titles: [
+          director, directoare, directorul, directoarea, director general, directoare generală, director executiv,
+          directoare executivă, director interimar, manager, managerul, manager interimar, general manager, CEO,
+          director hotel, director de hotel, administrator, administratoare, administrator public,
+          administrator cămin cultural, director cămin cultural, șef cămin cultural, responsabil cămin cultural,
+          director general unic, reprezentant legal, reprezentant al persoanei juridice, director centru comercial,
+          igazgató, igazgatónő, intézményvezető, óvodavezető, iskolaigazgató, ügyvezető, művelődési ház igazgató,
+        ]
+      owner:
+        tier: T1
+        titles: [proprietar, proprietară, fondator, fondatoare, cofondator, co-fondator, cofondatoare, asociat]
+      association_head:
+        tier: T1
+        titles: [președinte, președintă, președintele, președinta, elnök]
+      secretary:
+        tier: T1
+        titles: [secretar general, secretară generală, secretar general al UAT]
+      mayor:
+        tier: T1
+        titles: [primar, primarul, primăriță, președinte al Consiliului Județean, președintele Consiliului Județean, președinta Consiliului Județean, polgármester]
+      deputy_mayor:
+        tier: T1
+        titles: [viceprimar, viceprimarul, vicepreședinte al Consiliului Județean, alpolgármester]
+      deputy_head:
+        tier: T2
+        titles: [director adjunct, directoare adjunctă, directorul adjunct, vicepreședinte, vicepreședintă, aligazgató, alelnök]
+      unit_coordinator:
+        tier: T2
+        description: Head of a satellite (AR) kindergarten/school unit; the PJ director is the T1
+        titles: [coordonator de structură, coordonatoare de structură, responsabil de structură, profesor coordonator structură]
+      department_head:
+        tier: T2
+        titles: [șef serviciu, șefă serviciu, șef serviciu cultură, șef secție, șefă secție, șef birou, șef compartiment]
+      board_member:
+        tier: T2
+        titles: [membru în consiliul director, membru în directorat, membru în consiliul de administrație]
+      marketing_pr:
+        tier: T2
+        titles: [
+          manager de marketing, marketing manager, director de marketing, specialist marketing, coordonator marketing,
+          coordonatoare marketing, PR manager, PR, responsabil PR, specialist PR, manager de comunicare,
+          purtător de cuvânt, social media manager, responsabil relații publice, consilier relații publice,
+          specialist comunicare, biroul de presă, director de vânzări, director comercial, marketingvezető,
+          marketing vezető,
+        ]
+      mall_manager:
+        tier: T2
+        titles: [center manager, mall manager, shopping center manager, property manager, leasing manager]
+      program_events:
+        tier: T2
+        titles: [
+          event manager, manager evenimente, coordonator evenimente, coordonatoare evenimente, organizator evenimente,
+          organizatoare evenimente, responsabil evenimente, responsabilă evenimente, manager de proiect,
+          coordonator programe, coordonatoare programe, coordonator programe educaționale,
+          coordonatoare programe educaționale, coordonator, coordonatoare, consilier educativ, consilieră educativă,
+          coordonator pentru proiecte și programe educative școlare și extrașcolare, coordonator proiecte educative,
+          referent cultural, profesor coordonator de cerc, profesor de cerc, kids club manager, animation manager,
+          coordonator animatori, coordonator animație, șef animație, marketing & events coordinator, programszervező,
+          művelődésszervező, közművelődési referens,
+        ]
+      museum_educator:
+        tier: T2
+        titles: [
+          educator muzeal, educatoare muzeală, pedagog muzeal, muzeograf educație muzeală, muzeograf responsabil educație,
+          muzeograf educație, responsabil educație muzeală,
+        ]
+      children_librarian:
+        tier: T2
+        titles: [bibliotecar secția pentru copii, bibliotecară secția pentru copii, secția pentru copii, secția copii și tineret]
+      librarian:
+        tier: T2
+        description: Librarian - for a communal library the single bibliotecar is the decision-maker
+        titles: [bibliotecar, bibliotecară]
+      sports_head:
+        tier: T2
+        titles: [director sportiv, director tehnic, secretar club, antrenor, antrenoare, antrenor principal]
+      staff:
+        tier: T3
+        titles: [
+          muzeograf, muzeografă, educatoare, educator, profesor, profesoară, învățător, învățătoare, secretar,
+          secretară, inspector de specialitate, consilier, referent, specialist, guest relations manager,
+        ]
+    excluded_titles: [
+      consilier școlar, diriginte, dirigintă, conservator, restaurator, cenzor, voluntar, voluntară, lichidator,
+      lichidator judiciar, administrator judiciar, administrator special, animator, animatoare,
+    ]

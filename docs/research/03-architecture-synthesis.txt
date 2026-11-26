@@ -1,0 +1,1004 @@
+NAME: Pay-Late Lead Funnel v2: registry-first, crawl-once, lead-target planner on a Postgres-native chassis with a per-country policy gate
+PHIL: Spend each dollar as late in the funnel as possible, only on orgs that free signals already rank as likely leads. Count a lead only when it reaches the contact tier the campaign accepts and the jurisdiction policy allows its use. Free registries, open data and ticketing portals build one shared, ID-keyed universe per (country, ICP class). Each website is crawled once, PII-masked and evaluated many times. Social scraping, person enrichment and email work are bought just in time, and only for orgs that have earned them. A planner releases waves until ready leads plus expected in-flight conversions cover the target. Everything runs on one Python codebase and one Supabase Postgres in Frankfurt. That database is at once the system of record, the job queue (Procrastinate), the cost ledger, the budget authority and the routing table, so any org, call or dollar can be found with one SQL query. Every fragile vendor sits behind an adapter that is metered, cached, budget-reserved and circuit-broken. Variable cost is cents per lead: about $2.6–3.6 per 1k orgs scanned and about $0.004–0.009 per qualified org. The real limits are compliance (Serbia, Montenegro) and the size of Balkan universes. So the design puts its complexity into the policy gate, the contact tiers, the EU-only handling of personal data and honest feasibility checks, not into chasing cheaper tokens.
+
+###  S0 Campaign compile, feasibility and calibration plan
+  [purpose] Turn {country, ICP, natural-language condition, personas, lead target, budget} into a versioned campaign spec, approved by a human, plus a go/no-go feasibility forecast, before any paid scanning.
+  [tools_primary] model_route 'compile': claude-haiku-5.5 at high effort with a budgeted thinking cap, or gemini-3.6-flash through Google BYOK. The Phase-0 eval picks one; the prompt contains no personal data. The compiler is seeded with the research lexicons (BCMS AUD/ACT/STRONG/NEG lists, page-path lexicon) and the ICP→NACE/KD 2010/NKD starter map. Universe size comes from DataForSEO Business Listings Categories Aggregation plus SQL counts over the shared universe. Phase 1: Typer CLI 'campaign compile | diff | approve'. Phase 2: Next.js wizard.
+  [tools_fallback] GLM-5.3-Flash with reasoning=high. Hand-edited YAML templates from icp_library.
+  [gating_rule] Runs once per campaign; every edit creates spec vN+1. A condition_key (hash of the normalised condition and rubric; embedding cosine ≥0.95 plus an LLM equivalence check) reuses an earlier lexicon, few-shots and stored verdicts at $0. A campaign leaves draft only after human approval AND feasibility passes: E[max leads] = Σ p_qual·p_contact(tier ≥ min_contact_tier) × persons_per_org (lead_unit=person only) must be ≥1.2 × target. Otherwise it is blocked and ranked expansions are proposed: adjacent ICP subtypes, more cities or neighbouring countries, lead_unit=person, tier-B evidence, 24-month recency, or the reverse channel.
+  [outputs] campaign_spec vN containing:
+- icp_mapping: NACE/KD/NKD codes, DataForSEO categories with counts, Overture taxonomy, OSM tags, Wikidata classes, registry selectors, name regexes, negative categories.
+- condition pack: lexicons per script (sr-Cyrl, sr-Latn ekavian, ijekavian Latin and Cyrillic, hr, ASCII folds with đ→dj and đ→d), page-path lexicon, rubric (tier A = dated within the recency window; tier B = declared programme; NO needs ≥6 months of dated coverage), JSON schema, 3–4 few-shots.
+- persona_map: gendered and Cyrillic titles mapped to T1/T2/T3, with a statutory-head fallback flag.
+- prior_weights.
+- policy snapshot: count_rule and min_contact_tier per country.
+- optional signal query matrix for R1.
+- feasibility report.
+- probe and calibration sample plan.
+  [est_cost] ≤$1 per campaign. LLM: about 60k in / 15k out, ≈$0.02 on Haiku 5.5 or ≈$0.20 on Gemini 3.6 Flash at the 2027 price. Plus 10–20 aggregation tasks at $0.012 + $0.00036/item. Plus about 30 minutes of human review.
+
+###  S1 Universe build (shared asset, not per campaign)
+  [purpose] Build and refresh a deduplicated, ID-keyed org universe per (country, icp_class) once, so that no campaign pays for discovery twice.
+  [tools_primary] Registry bulk adapters (field-whitelisted, licence-tagged).
+- HR: MinFin budget-users register; MZO primary/secondary schools (principal name, email, web) and kindergartens; MDC museum register; NSK library lists (check licence); Registar udruga daily (CTS + Osobe); Sudreg open API (OAuth2: subjekti, email_adrese, pretezite_djelatnosti).
+- RS: openapi.apr.gov.rs /companies and /ngo, monthly (ship the intermediate CA bundle); Ministry of Culture sets via opendata.geosrbija.rs through regional egress; connected-schools XLSX; Ministry of Education publication.
+- Open data: Overture Places (pinned release, DuckDB on S3, Meta bridge gives FB page IDs); OSM Geofabrik extracts (osmium to DuckDB); Wikidata SPARQL (P856, P2003, P2013).
+- Private venues and gap-fill: DataForSEO Business Listings (country-centroid radius, offset_token paging, post-filter on country_code).
+- Registry persons (HR Osobe, MZO principals) go ONLY into the transient registry_person_staging table, never into person.
+  [tools_fallback] Apify compass Google Maps (Starter $3/1k, no add-ons) or scraperlink/vortex ($0.5–1.4/1k); self-hosted gosom/google-maps-scraper; DataForSEO Maps SERP standard queue over a city list for thin categories; planplus.rs directory for RS play centres. Later: Topograph for ME/MK/AL representative checks.
+  [gating_rule] Registries, Overture, OSM and Wikidata are always loaded ($0). Refresh: HR daily, RS monthly, Overture per release, DataForSEO every 90 days via last_updated_time.
+DataForSEO is pulled only:
+- for icp_mapping categories that registries cannot classify by type (malls, hotels, play centres, private kindergartens, restaurants);
+- where registry recall is below 80% against an OSM/Overture sample;
+- for ME, where full-category pulls cost under $2 per ICP;
+- after an aggregation count and inside a budget reservation.
+Register-complete ICPs (HR schools, kindergartens, museums, associations) get only a one-off 200-org recall audit. Google Places API is never used for stored data (ToS).
+  [outputs] source_record rows (whitelisted payload, licence, outreach_use flag, fetched_at); candidate orgs; org_identifier rows; contact points (official/registry emails, phones, websites); seed social links; org_text (HR association goals and target groups, RS NGO areas of activity); size proxies; registry_person_staging; universe_stats per (country, ICP).
+  [est_cost] $0 for registries and open data. DataForSEO: $0.372 per 1k items × 1.3 overhead ≈ $0.48 per 1k useful listings. Blended ≈ $0.29 per 1k orgs scanned (40% of scanned orgs come from DataForSEO, 1.5 listings pulled per scanned org). One-off $50 non-expiring deposit.
+
+###  S2 Entity resolution, Balkan entity modelling and prior scoring
+  [purpose] Merge records into golden orgs and compute each campaign's ranking from free features only.
+  [tools_primary] Normalisation:
+- cyrtranslit (sr/me/mk) plus a custom fold producing both dj and d keys, plus Macedonian digraphs;
+- legal-form stripping (d.o.o., JU, JP, udruga/udruženje, ustanova);
+- phonenumbers E.164, tldextract + idna (punycode for .срб).
+Matching: pg_trgm and rapidfuzz, PostGIS ST_DWithin 300 m.
+Merge rule: exact key (registry ID, registrable domain, phone, FB page ID, QID), or name similarity ≥0.85 within the municipality plus one corroborating key. Name alone NEVER merges (many orgs share names such as OŠ 'Vuk Karadžić' or 'Dom kulture').
+Entity modelling:
+- parent_org_id for chains and mall operators;
+- one RS municipal predškolska ustanova with its objects as branches;
+- school izdvojena odeljenja under the parent;
+- orgs sharing a domain or FB page are evaluated once, on the parent.
+Priors: logistic score with hand-set log-odds (ticket-portal kids event +2.0, registry target-group hit +1.2, JSON-LD Event +0.8, known FB/IG link +0.3, own website +0.3, size proxy, city tier) over ICP base rates, blended per stratum with Beta posteriors. p_contact per stratum is predicted per contact tier: registry person available, own domain, published emails, free-mail only, LinkedIn likelihood, country policy.
+  [tools_fallback] GLM-5.3-Flash judges gray-zone pairs (score 0.6–0.85, no key match), using org names and addresses only. Manual merge/split in the console.
+  [gating_rule] Runs incrementally on every new source_record. Priors are computed at campaign approval and recalibrated after each wave. Suppressed orgs and orgs with outreach_use=false are dropped. Orgs with no website, social link, registry text or phone are parked: they are scanned only when the pool is exhausted, and then with one SERP lookup or a grounded lookup.
+  [outputs] org, org_identifier, merge_log, and campaign_org rows with p_qual, p_contact, E[cost], priority = p_qual·p_contact / E[cost], stratum (icp_subtype × source × has_website × has_social × prefilter_band) and decile.
+  [est_cost] ≈$0.05 per 1k orgs (gray-zone LLM) plus CPU.
+
+###  S3 Free signal harvest (shared, weekly)
+  [purpose] Collect free, dated evidence that orgs run events, to boost priors, add pre-qualified orgs and attach tier-A evidence before any paid stage.
+  [tools_primary] Own plain-HTTP portal adapters:
+- Ulaznice.hr (organiser ID in URL);
+- tickets.rs (venues);
+- planplus.rs dečje igraonice per city;
+- Gigs Tix HTML /event/ and /eventcat/ until the Entrio migration (WP REST returns 401);
+- later: mojekarte.si (crawl-delay 10) and kupikartu.ba.
+Other free sources:
+- Web Data Commons schema.org Event host list filtered to .rs/.hr/.me/.срб (free seed, 2024 vintage);
+- JSON-LD Event found during crawls;
+- registry-text lexicon hits (HR CILJEVI / CILJANE_SKUPINE / OPIS_DJELATNOSTI, RS APR /ngo areas of activity).
+GLM-5.3-Flash classifies event titles (they contain no personal data) into: matches_condition, organizer_is_icp_type, organizer vs venue vs agency/animator.
+  [tools_fallback] Entrio data partnership (business development from Phase 0; one deal covers HR/BA/SI/RS/ME). Headless browser at a polite rate for bot-protected Entrio pages only after a ToS review.
+  [gating_rule] Portal crawls run weekly per country and are shared by all campaigns; robots.txt and per-site ToS are reviewed before production. Individual (natural-person) organisers are dropped before storage. Agencies and animators are kept only as negative evidence.
+  [outputs] event_signal rows (source, url, title, start_date, venue_org_id, organizer_org_id, organizer_kind), prior boosts, and new orgs tagged source='reverse_portal' that pass through S2.
+  [est_cost] $0 variable (VM). ≈$0.05 per 1k events for GLM classification.
+
+###  S4 Lead-target planner (waves, probe, calibration, stopping)
+  [purpose] Release orgs into the paid stages in descending expected leads per dollar, learn yield online, and stop when projected ready leads cover the target, without overshooting.
+  [tools_primary] Procrastinate periodic task every 2 minutes, reading campaign_org states, stratum_stats (Beta posteriors) and budget rows.
+- Wave 0 'probe': 300 orgs stratified by prior decile, or the whole universe when it has fewer than 600 orgs, e.g. ME.
+- 'Calibration 60': 40 top-prior plus 20 random orgs from the probe, labelled by the user in Sheets or the console (about 15 minutes).
+- After the probe: Thompson sampling over strata, 90% exploit / 10% explore.
+  [tools_fallback] Manual CLI 'release N' and 'pause'.
+  [gating_rule] Runs only for campaigns in status running.
+Release formula:
+- remaining = target − lead_ready − Σ_stage (in_flight_n × observed conversion from that stage to a counted lead);
+- release_n = clamp(ceil(1.15 × remaining / ŷ), 0, min(2,000, budget_left / E[cost], daily_cap)), where ŷ is the posterior expected counted-lead yield of the next-ranked orgs.
+A new wave is released only when at least 70% of the previous wave has reached a terminal state, or 24 hours have passed.
+Calibration: user/model disagreement above 15% forces a rubric or lexicon revision (S6–S7 re-run on cached text only) before scaling. Feasibility is re-checked after the probe.
+Stopping rules, whichever fires first:
+(a) lead_ready + expected in-flight ≥ target: stop releasing and drain in-flight work (≤15% overshoot accepted);
+(b) spend + reservations ≥ budget: status budget_blocked;
+(c) marginal CPL of the last 2 waves above both 3× the running median and max_cpl: pause and ask the user;
+(d) remaining expected leads below 5% of the shortfall: status exhausted, with a shortfall report and ranked expansions;
+(e) deadline reached.
+  [outputs] wave rows, campaign_org.status = released, enqueued batch jobs, and campaign_progress snapshots (projected leads by tier, projected spend, ETA, stop reason).
+  [est_cost] $0.
+
+###  S5 Fetch and extract (crawl once, reuse everywhere)
+  [purpose] Fetch the few pages that matter per org and, in the same pass, extract everything later stages need.
+  [tools_primary] Crawlee for Python HttpCrawler:
+- robots.txt honoured, honest UA, 2 concurrent requests per domain, about 100 global, 10 s timeout.
+- Page selection: homepage plus top-scored sitemap/anchor URLs from the path lexicon (dogadjaji, događanja, desavanja, najave, kalendar, radionice, program, za-decu/djecu, aktivnosti, novosti, kontakt, o-nama, uprava, tim, zaposleni, rukovodstvo), with Cyrillic paths percent-decoded.
+- Extraction: trafilatura (markdown), selectolax (links and nav labels), extruct (JSON-LD Event and Organization sameAs), phonenumbers, regexes for emails and checksum-validated IDs (OIB ISO 7064, PIB, MB).
+- Cyrillic/Latin twin pages deduped by transliterated content hash.
+- Text stored zstd-compressed in Supabase Storage with a 90-day TTL.
+  [tools_fallback] Local Playwright (Crawlee) when text is under 500 chars or SPA markers appear, then Cloudflare Browser Run /markdown (10 browser-hours included, then $0.09/h), then Jina Reader. On a 403 or block: one fallback retry, then the org is marked unreachable and routed to S8.
+  [gating_rule] Only released orgs that have a real website domain. If the 'website' is a FB, IG or Linktree URL, the org goes straight to S8. Pages fetched in the last 60–90 days are reused across campaigns. HR associations without a website skip this stage. Cap: 6 requests per org, including robots and sitemap.
+  [outputs] page rows (canonical URL, kind, content_hash, script, render_mode, storage_key, expires_at); page_signal (JSON-LD events, socials, emails, phones, IDs); people-block references (used only later by S9); contact_point candidates with source_url, excerpt and snapshot_sha256.
+  [est_cost] ≈$0.05 per 1k scanned variable. At 50k/month that is about 25 browser-hours, of which about 15 hours are billed overage at $0.09/h. The rest runs on the fixed VM.
+
+###  S6 Deterministic prefilter, PII masking and evidence bundle
+  [purpose] Keep the LLM away from orgs with no signal, cap tokens at about 3k per org, and make sure no personal data leaves for US-hosted org-level LLM calls.
+  [tools_primary] Matching: lexicon compiled from the spec (Python 'regex' module or pyahocorasick) over transliterated, folded text, with start-of-word boundaries and free suffixes. A strong hit is a STRONG phrase, or AUD and ACT within 25 tokens of each other. NEG terms apply (autokamp, OPG, dečji meni, dečji dodatak). Multilingual date parser for HR, SR-Latin and Cyrillic months.
+Bundle: ±400-char snippets plus H1–H3/menu labels plus JSON-LD event summaries plus registry text, ≤3k tokens.
+Masking:
+- regex removal of emails, phones, OIB/JMBG/IBAN;
+- kontakt/tim/uprava/zaposleni pages excluded from the bundle;
+- name masking with a first-name gazetteer (role title or capitalised bigram whose first token is in the gazetteer).
+  [tools_fallback] CLASSLA-Stanza NER, switched on automatically if the 200-snippet masking test shows name recall below 95%. bge-m3 embeddings ($0.01/M) to pick top-k chunks for long, high-prior pages with zero hits (Phase 3).
+  [gating_rule] Applies to every org with any text.
+Routing:
+- STRONG hit → S7.
+- Weak hit → S7 if prior_q ≥ 0.2.
+- Zero hit and (icp_class in the social-first set: malls, hotels, play centres, all RS private venues, all ME; or prior_q ≥ 0.4) → S8 (false-negative rescue).
+- Zero hit, ≥1,500 chars, other classes → verdict no_signal with recheck_at at the next seasonal peak when prior_q ≥ 0.2.
+- Thin or unreachable sites → S8.
+A 3% random audit, stratified by ICP class, runs the full pipeline; an alarm fires if any class's false-negative rate exceeds 5%. Results are cached by (org, prefilter_version, content_hashes).
+  [outputs] evidence_bundle (masked snippets, hits, structured events, token estimate, masking_version), prefilter band and route.
+  [est_cost] $0 (CPU). CLASSLA NER, if enabled, is about 25–30 CPU-hours a month at 50k, on the fixed VM.
+
+###  S7 LLM qualification with deterministic quote verification and eval-chosen escalation
+  [purpose] Return yes/no/uncertain on the campaign condition, with verbatim, dated evidence that can be checked.
+  [tools_primary] z-ai/glm-5.3-flash on OpenRouter, sync only.
+- provider.only = Novita, Parasail, BaseTen, Tenstorrent (re-verified at each eval). z-ai first-party, SiliconFlow, StreamLake and Baidu are excluded.
+- quantizations fp8/bf16, require_parameters (structured_outputs), zdr=true, data_collection=deny.
+- reasoning off, temperature 0, 3 few-shots, static prefix first for caching, today's date in the prompt.
+Every quote is verified after transliterate-and-fold (substring or fuzzy ≥90).
+No OpenRouter Batch: it is US-only with no ZDR, and would save only about $10/month at 50k.
+  [tools_fallback] Schema failure: one repair retry, then google/gemini-3.1-flash-lite via Google BYOK. Escalation route = winner of the Phase-0 eval among claude-haiku-5.5 at high effort (thinking budget about 2k), GLM-5.3-Flash reasoning=high, and gemini-3.6-flash (thinking low), run on up to 12k tokens of masked text. Cost is budgeted at Haiku and stress-tested at Gemini 3.6 at 2027 prices. deepseek-v4.1-flash pinned to DeepInfra (never Baidu) is an A/B candidate.
+  [gating_rule] Skipped when a verdict already exists for (org, condition_key, evidence_hash, prompt_version).
+Escalate when:
+- confidence is 0.4–0.75 or the verdict is uncertain;
+- the quote check fails;
+- a STRONG hit received a 'no';
+- web and registry signals conflict.
+Escalation is capped at 15% per campaign, with an alert above that.
+Verdict rules:
+- YES needs confidence ≥0.75, at least one verified quote, and tier A (dated within recency_months) or tier B (declared programme, only if evidence_policy = A+B).
+- NO needs at least 6 months of dated coverage. Otherwise the result is UNCERTAIN and goes to S8, or is parked with recheck_at at the next seasonal peak (Dečja nedelja / Dječji tjedan in early October, Deda/Djed Mraz in December, 1 June, summer camps).
+A second-opinion model runs only in 'precision mode' (a campaign lever), for confidence 0.75–0.9.
+  [outputs] verdict row, reusable across campaigns: {verdict, evidence_tier, confidence, audience, event_types, last_event_date, evidence[{url, quote_orig, quote_en, date, verified}], model_route_id, prompt_version, tokens, cost}.
+  [est_cost] Primary: 1.5k cached × $0.02/M + 3k × $0.12/M + 300 × $0.38/M = $0.0005 per LLM'd org; 50% of scanned orgs reach it, plus 4% repairs, giving $0.26 per 1k scanned.
+Escalation, 12% of LLM'd orgs:
+- Haiku 5.5 high: 13k in / 2.6k out after its 30% tokenizer inflation, ≈ $0.0026 each, so $0.16 per 1k scanned;
+- pessimistic, Gemini 3.6 Flash at $1.50/$7.50: ≈ $0.03 each, so $1.80 per 1k scanned.
+
+###  S8 Social resolution and evidence (gated cascade)
+  [purpose] Qualify website-less or inconclusive orgs, and rescue zero-hit social-first venues, from FB and IG. Also captures org-published page emails and phones.
+  [tools_primary] Profile finding, cheapest first:
+1. Crawl links.
+2. Overture Meta FB IDs, Wikidata and OSM, plus S3 organiser IDs.
+3. Apify scraperlink SERP ($0.50/1k pages; limit=10; gl=rs/hr/me), e.g. site:instagram.com '<name>' <city>.
+4. DataForSEO standard queue.
+Link-graph score: site links to profile 0.6; bio/website domain match 0.5; phone 0.45; city/geo 0.2; folded name ≥90 0.2; a handle shared by more than 3 orgs −0.3. Accept at ≥0.8; send 0.4–0.8 to a GLM check on org data only.
+Evidence:
+- IG: Meta Business Discovery (free, own IG business account, about 180/h), then apify/instagram-profile-scraper ($0.0023, 12 posts).
+- FB: ScrapeCreators page details plus 2–4 post pages, using cache_max_age.
+- Captions and alt text are masked and evaluated by GLM.
+- Vision: gemini-3.1-flash-lite sync on at most 3 posters, downscaled to ≤384 px, processed transiently.
+- Hosted-events lever: scrapegeist past and upcoming page events.
+  [tools_fallback] apify/facebook-posts-scraper ($0.004/post) and pages ($0.0082); HikerAPI for IG; a SERP-snippet pre-check (site:facebook.com/events '<org>'); Serper's 2.5k free queries for real-time calls only. Gemini 2.5 Flash-Lite grounded search (1,500 free prompts/day on the paid tier) for parked orgs, with org name and city only; cited URLs are re-fetched by us.
+  [gating_rule] Entered when the org has no, thin or unreachable website; S7 is UNCERTAIN; the S6 false-negative rescue fires; or website evidence is older than the recency window. All entry also requires priority ≥ the current wave cutoff and remaining social budget.
+Skipped when S7 returned YES tier A with confidence ≥0.85 (one ScrapeCreators page-details credit is still spent if the org has no email or phone at all).
+Platform order: IG first for ME and RS private venues; FB first for HR institutions and NGOs and RS public institutions. The second platform runs only if the first is inconclusive, and the cascade stops at the first confident verdict.
+The scrapegeist hosted-events lever runs only when p_qual ≥ 0.6 and both platforms are inconclusive, under a per-campaign cap (default $25).
+NO requires ≥6 months of coverage, otherwise UNCERTAIN with recheck_at. Gating target is 40–50% of scanned orgs, with a hard campaign social cap (default 50% of variable budget).
+  [outputs] social_profile rows (match_method, score), masked social_post text (60–90 day TTL; no images, no people), evidence rows, an updated verdict with verdict_source=social, and org-published page email/phone as contact_point candidates.
+  [est_cost] At 45% gating (450 per 1k scanned):
+- SERP: 225 orgs × 1.5 queries plus 135 pre-checks, ×$0.0005 = $0.24.
+- IG: 233 fetches, 60% free, 93 × $0.0023 = $0.21.
+- FB: 284 orgs × 4 ScrapeCreators credits = $2.13 at Freelance $1.88/1k credits, or $1.12 at Business $0.99/1k.
+- LLM/vision: $0.18.
+Total $2.76 per 1k scanned at 10k/month (≈$0.0061 per gated org), or $1.75 at 50k on the Business pack.
+The hosted-events lever adds about 24 orgs × $0.045 (10 events × $0.004 + $0.005 organiser) ≈ $1.08 per 1k scanned.
+
+###  S9 Decision-maker resolution (just in time, EU-only for names)
+  [purpose] Attach one named T1 head plus at most one T2 functional persona per qualified org, with role, provenance and a LinkedIn URL where one exists. Persons are created only for orgs that will be contacted within the Art. 14 window.
+  [tools_primary] Waterfall, cheapest first:
+(1) Join registry_person_staging: HR Osobe 'osoba ovlaštena za zastupanje' by association number/OIB; HR MZO principal by school ID. Free.
+(2) Website people blocks from cached kontakt, o-nama, uprava, tim, zaposleni and rukovodstvo pages, plus ≤2 extra fetches and 1 PDF (godišnji plan i program rada). Extraction model: Gemini 3.1 Flash-Lite on Vertex AI in an EU region. Output: {full_name, role_raw, email, source_url, quote}. Role normalisation and persona matching against the spec's persona_map (gendered and Cyrillic forms).
+(3) Per-entity registry lookups with our own Playwright workers: RS APR unified search (1 request per 10 s, only where the entity is in APR); HR sudreg APEX (≤6/min).
+(4) LinkedIn X-ray via scraperlink or DataForSEO: site:linkedin.com/in '<org>' (localized titles). The employer-match check runs on the EU route. Only the URL and title are stored.
+  [tools_fallback] Mistral Small 3.2 on Mistral's EU platform (not for mk). Gemini 3.6 Flash on Vertex EU for hard pages (10%). Apify studio-amba sudreg actor as a quick start only (1 user). harvestapi/linkedin-profile-search-by-name ($0.004 + $0.002), behind an off-by-default flag that needs written sign-off. Manual research task in the console. Topograph later for ME/BA/MK/AL.
+  [gating_rule] Runs only when all of these hold: verdict = YES at an accepted tier; the planner still needs leads; jurisdiction_policy.person_processing_enabled (ME = false, so ME output is tier D); and the campaign's outreach window is open (delivery_mode just_in_time: at most outreach_capacity_per_week orgs per week).
+Stops when the quota is met (1 T1 plus ≤1 T2; lead_unit=person allows up to 3).
+Per-entity registry lookups run only if the head is not on the website. X-ray runs only for T2 personas, or for malls, hotels and large venues by size proxy; it is skipped for schools, kindergartens and NGOs.
+Staleness rule: a registry name older than 8 years, or one that conflicts with the website, must be confirmed before use.
+A person row's purge_after is set to created + 30 days unless first_contact_at or notice_sent_at is logged. Persons are never reused across campaigns after their TTL.
+  [outputs] person rows: full_name, name_latn, role_raw, role_norm, persona_key, role_tier, source_type, source_url, snapshot_sha256, linkedin_url, lia_id, last_confirmed, stale_flag, purge_after.
+  [est_cost] ≈$4.3 per 1k qualified orgs:
+- EU extraction: Gemini 3.1 FL at 6k in / 500 out = $0.00225, plus 10% escalation at $0.023, for 70% of orgs; PDF on 20% at $0.0025. Total ≈ $3.7.
+- X-ray SERP: 40% × 1.5 × $0.0005 = $0.3.
+- EU employer check: $0.24.
+Headless registry lookups: $0 variable.
+
+###  S10 Email and contact resolution, verification and tiering
+  [purpose] Attach a deliverable, policy-eligible contact to each person or org, and grade it on the A1–D ladder so leads are counted honestly.
+  [tools_primary] Discovery is driven by policy.email_discovery_mode, which is published_only in HR, SI, RS and ME at launch (and for named addresses in XK).
+Sources: emails the org published (site pages, PDFs, FB page About via ScrapeCreators) and registry emails (HR Registar udruga MAIL, MZO lists, Sudreg email_adrese). An email is linked to a person when the name is in the local part or the email sits next to the name.
+Classification: personal_work, role, org_freemail (generic, e.g. udruga.xyz@gmail.com) or personal_freemail (name-bearing, e.g. ime.prezime@gmail.com).
+domain_fact: MX via dnspython (punycode), free-mail list, one catch-all probe per domain every 90 days.
+Verifier: Reoon daily plan ($9/month for 500/day) at the 10k tier; MillionVerifier 50k pack ($1.78/1k) at the 50k tier. Named addresses go to an EU-located verifier if Phase 0 finds the others process outside the EU/adequate countries (Bouncer, Poland; pricing to be confirmed).
+Phones (E.164), contact forms and page inboxes are captured as channels.
+TIERS:
+- A1 = org-published named work email, valid.
+- A2 = pattern- or finder-derived named work email, valid and not catch-all.
+- B1 = verified org-domain role mailbox plus named DM (sent 'n/r ravnatelja Ime Prezime').
+- B2 = org- or registry-published generic free-mail plus named DM.
+- C = named DM plus landline, form, inbox or LinkedIn.
+- D = org-level only.
+  [tools_fallback] Pattern inference (≥2 consistent observed addresses on the domain, fold and gendered-surname variants), plus Icypeas ($0.0089 per found email) and Hunter pay-on-success finders. Both are enabled per country only where policy says pattern_allowed AND the address is sendable, i.e. after counsel. CompanyWall (RS/HR) is an org-level fallback for orgs with no published contact (provenance vendor:companywall; never sendable in SI).
+  [gating_rule] Runs for persons and orgs coming from S9, and for ME at org level only.
+- Free-mail is not SMTP-verified (status freemail_published).
+- Name-bearing free-mail is held in HR (named_freemail_mode=hold) until counsel confirms.
+- Catch-all domains: no per-person guessing; only org-published addresses are used.
+- RS: published emails are collected but verified only at unlock or export, because they cannot be sent yet.
+- Addresses verified in the last 30 days are not re-checked.
+- skole.hr addresses are never derived, and leaked lists are never used.
+  [outputs] contact_point rows (channel, class, provenance, source_url, snapshot_sha256, verify_status, verifier, verified_at, tier) and domain_fact rows.
+  [est_cost] About 2.5 checks per qualified org. At the 10k tier this fits inside the $9/month Reoon plan (15k checks/month). At the 50k tier it is 2.5 × $1.78/1k = $4.45 per 1k qualified orgs. Finders are off at launch; if enabled where lawful, add about $8.9 per 1k found emails.
+
+###  S11 Compliance gate, lead assembly, QA and delivery
+  [purpose] Count only correct, lawful, tier-qualified leads toward the target, and deliver them with evidence, provenance and the channel they may be used on.
+  [tools_primary] Pure-Python policy engine, versioned and default-deny: policy.check(contact_point, channel, country, policy_version) returns (eligible, reason).
+- Global suppression check: sha256 of the normalised email, domain, phone and org_id.
+- Dedupe across campaigns, chain branches, and anything delivered in the last 90 days.
+- Lead score.
+- QA sampler: 5% random (at least 30 per campaign) plus every escalated YES. The campaign auto-pauses if rolling precision on the last 50 falls below 0.90.
+Delivery:
+- Phase 1: CSV/XLSX and Google Sheets, with an Art. 14 source text and a contact_by date per lead.
+- Phase 2: Next.js console and manual task queues (RS landline calls with a 'Ne zovi' check for any mobile, LinkedIn manual messages, FB/IG inbox, contact forms).
+- Phase 4: CRM and sequencer.
+  [tools_fallback] Manual export from Supabase Studio views (still written to export_audit).
+  [gating_rule] A lead counts only if all of these hold:
+- YES at the campaign's evidence_policy, with a verified quote;
+- a persona-matched person (or the statutory head when allowed);
+- best contact tier ≥ min_contact_tier for that country;
+- count_rule satisfied: sendable_now requires policy eligibility on some channel; data_complete only requires the data to be present;
+- not suppressed, outreach_use=true on all sources, and QA rules passed.
+Defaults: HR sendable_now with min tier B1 (B2 allowed for NGO/club ICPs); RS data_complete with B1; ME must explicitly choose D. C/D leads are delivered and reported separately and count only if the campaign opts in.
+  [outputs] lead rows (tier, counted flag and reason, channel_eligibility, policy_version, art14_source_text, contact_by, qa_status), manual_task rows, export_audit rows, cost per lead per tier from the ledger, and QA labels fed back to the eval set.
+  [est_cost] $0 variable. About 1 hour of human QA per campaign.
+
+###  R1 Reverse Facebook-events channel (metered yield lever)
+  [purpose] Find orgs that demonstrably ran matching events, including orgs missing from the forward universe, together with their FB page and dated tier-A evidence.
+  [tools_primary] Apify alfalfa/facebook-events-scraper ($2.70–3.00 per 1k events at Free/Starter; onlyUpcoming + watchlist/newEventsOnly) over the compiled query matrix: about 15 STRONG terms × cities with 20k+ population, in Cyrillic and Latin for RS. scrapegeist organiser profiles ($5/1k) for organiser category. GLM classification: matches_condition, organizer_is_icp_type, organizer vs venue vs agency/animator.
+  [tools_fallback] Official apify/facebook-events-scraper ($10–13/1k events). SERP signal queries via scraperlink (site:facebook.com/events + term + city). The Entrio partnership feed.
+  [gating_rule] OFF by default. It is enabled per stratum when any of these holds:
+(a) measured forward q < 8% after wave 2;
+(b) recall mode: the forward pool's expected leads are below the remaining target (small universes);
+(c) a seasonal peak (December, early October, 1 June, summer camps) for event-shaped conditions.
+Cost controls:
+- hard per-campaign cap, default $40, enforced via Apify maxTotalChargeUsd;
+- the first run measures the event-to-org ratio;
+- a query cell is retired at fewer than 20 new ICP orgs per 1k events;
+- the channel switches off automatically above $40 per 1k pre-qualified orgs or below 85% precision.
+Individual organisers are dropped before storage, and every org is still ICP-classified in S2.
+  [outputs] event_signal rows; new or boosted orgs, each with a verified FB page ID and dated evidence (they usually skip S8).
+  [est_cost] $2.7–3 per 1k events. ≈$20–40 per 1k pre-qualified orgs (ratio unmeasured), plus about $0.004–0.01 per org downstream (crawl, LLM, persons).
+
+###  L1 Feedback, eval and recall loop (lightweight)
+  [purpose] Make later campaigns cheaper and more accurate without a heavy ML stack.
+  [tools_primary] Nightly jobs:
+- update Beta posteriors;
+- recall-audit report from the 3% skipped sample, per ICP class;
+- QA rejections become eval items automatically;
+- lexicon term suggestions mined from verified positive quotes, applied only after human approval.
+Monthly: re-run the eval set (about 600 org items plus 300 person pages) on candidate routes, about $5 per run.
+Promotion gate: YES precision ≥0.90 and recall ≥0.80; parse failures ≤1% after repair; quote verification ≥95%; no metric regresses by more than 2 points; cost ≤1.5× the current route; person-name precision ≥0.95.
+A route is promoted only when linked to a passing eval_run.
+  [tools_fallback] Hand-tuned priors.
+  [gating_rule] Nightly and monthly, and on every prompt, route, deprecation or price change (GPT-5-nano leaves OpenRouter 2026-12-11; Gemini 3.6/3.8 prices double 2027-01-01; Gemini 3.1 Flash-Lite shutdown no earlier than 2027-05-07). LightGBM or kNN priors are added only after at least 5k labelled outcomes.
+  [outputs] Posterior updates, model scorecards, lexicon suggestions, recall/precision dashboard.
+  [est_cost] < $10/month.
+
+==  discovery_by_icp_class 
+ PRINCIPLE: Registries and open data come first: they are free, carry IDs and are legally reusable. DataForSEO (Google-derived) is the backbone only for private venues that registries cannot classify by type. Overture, OSM and Wikidata are joins that add websites, phones and FB page IDs, not separate lists. Free ticketing portals supply priors and tier-A evidence. Each universe is built once per (country, icp_class) and shared by every campaign.
+
+A) PUBLIC INSTITUTIONS (schools, kindergartens, museums, libraries, cultural centres, municipal sports centres)
+
+HR (registry-complete; cheapest and best segment):
+- Universe: the MinFin budget-users register (≈ every public institution, keyed by OIB), plus:
+  - the MZO primary-school list (926 schools: 910 with principal name, 924 with email, 559 with website) and the secondary-school list;
+  - kindergartens (885 schools: 883 with email, 880 with phone);
+  - the MDC museum register;
+  - the NSK library lists (licence check first);
+  - Wikidata (websites plus IG/FB handles).
+- Joining: records join on OIB. The Sudreg API adds email_adrese and NKD codes. DataForSEO is used only for a one-off recall audit and to attach phone and place_id.
+- Evidence: website ('događanja', 'radionice', 'program', 'za djecu'), then Facebook, then Instagram.
+- Persons:
+  - principals come from MZO staging, joined just in time;
+  - the ravnatelj/ravnateljica of kindergartens, museums, libraries and centres comes from kontakt/ustroj pages, then the godišnji plan PDF, then a sudreg APEX lookup per qualified org;
+  - T2 personas (muzejski pedagog, voditelj/ica dječjeg odjela, dječji knjižničar) come from websites.
+- Email: org-published only (ured@, tajnistvo@, and ravnatelj@ only if the school publishes it). skole.hr addresses are never derived. GREEN tier.
+- Discovery cost: $0.
+
+RS (list-driven, patchier, Cyrillic):
+- Universe:
+  - the Ministry of Culture datasets (muzeji/galerije, ustanove kulture/domovi kulture, biblioteke, pozorišta), fetched via regional egress with the TLS intermediate bundle;
+  - the connected-schools XLSX (1,843 buildings collapsed to schools, with izdvojena odeljenja as branches);
+  - the Ministry of Education publication;
+  - Wikidata and OSM.
+- Kindergartens: one municipal predškolska ustanova per municipality, with its objects stored as branches, plus private kindergartens from APR /companies KD 85.10, DataForSEO and OSM (702 in OSM).
+- APR caveat: many public ustanove may sit outside APR's business register (APR's Register of Cultural Institutions exists only since Nov 2022). Phase 0 measures APR coverage against the ministry lists. Heads come from websites (direktor/direktorka, upravnik), godišnji plan rada PDFs and ministry lists; APR per-entity lookup is used only where the entity is registered.
+- Cyrillic handling: the sr-Cyrl lexicon applies everywhere, twin pages are deduped, .срб domains are converted to punycode.
+- Evidence: website, then FB and IG in roughly equal measure (FB first for institutions).
+- Email: collected and held (data_complete). Delivery is a call-ready landline lead.
+- DataForSEO is gap-fill only where registry recall is below 80% against OSM.
+
+ME (small; curate once and scan everything):
+- There is no usable bulk registry: the 2019/20 schools set is stale, CRPS/IRMS sits behind reCAPTCHA (never automated), and gov hosts block non-regional IPs.
+- Universe: full-category DataForSEO pulls (under $2 per ICP), plus Overture, OSM (47 museums, 71 kindergartens, 16 libraries) and Wikidata, plus ministry and municipal lists of JU institutions (about 25 municipalities, each with a centar za kulturu and a narodna biblioteka), all fetched via regional egress.
+- Ranking: none; the whole universe is the probe.
+- Evidence: IG first (70.6% reach).
+- Output: org-level tier D only (generic email, landline, IG/FB) until counsel or 19 Mar 2027.
+
+B) NGOs / CLUBS / ASSOCIATIONS
+
+HR:
+- Universe: Registar udruga daily bulk, 42.9k active associations. Activity codes 12.x (sport), 6.x (culture) and 9.x (education); county sports registers add clubs.
+- Prescreen: a free lexicon pass over CILJEVI / CILJANE_SKUPINE / OPIS_DJELATNOSTI (24.4k mention children, family or youth).
+- Qualification: registry text alone gives tier-B evidence, enough only for attribute conditions or evidence_policy A+B. 'Runs events' needs dated FB/IG evidence (tier A).
+- FB pages: matched free from Overture Meta IDs (name, municipality, phone); SERP is used only for gaps. Only about 3% have websites, so these orgs are not crawled.
+- Persons: Osobe (126k authorised representatives) sit in staging, and person rows are created only for qualified orgs.
+- Email: the registry email. Generic free-mail is tier B2; name-bearing free-mail (about 80% of association emails are free-mail) is held pending HR counsel.
+- Cost driver: FB fetches, so these orgs are scanned in priority order only until the target is met.
+
+RS:
+- Universe: APR /ngo open data (free-text areas of activity) plus the APR sports-associations register.
+- Pipeline: lexicon/LLM prescreen on that text, then FB/IG evidence, then the representative via APR per-entity web search (headless, 1 request per 10 s, qualified orgs only).
+- Contacts: free-mail is common, so leads are mostly B2/C; email is held, and first contact is by landline or page inbox.
+
+ME:
+- The data.gov.me NGO list's licence is reportedly cc-nc (unverified), so it is an internal seed only with outreach_use=false until cleared.
+- Discovery: DataForSEO sports clubs, Overture FB pages, IG search, and R1 reverse events (lever). Org-level output only.
+
+C) PRIVATE VENUES (malls, hotels, play centres/igraonice/rođendaonice, private kindergartens, family restaurants, trampoline and bowling venues)
+
+All three countries:
+- Discovery: DataForSEO Business Listings is the backbone. Categories Aggregation counts come first, then one country-wide pull per category, refreshed quarterly. It is unioned with Overture (FB IDs) and OSM (shop=mall, tourism=hotel).
+- Registers serve entity resolution and enrichment, not discovery, because NACE 68.20 is far too broad for malls. RS APR /companies gives PIB/MB, KD 93.29/55.10/56.10/85.10 and financials as a size proxy. HR Sudreg gives OIB, email_adrese and NKD.
+- Chains and mall operators are linked by parent_org_id; a marketing manager shared across locations is one deduped person.
+
+RS:
+- Extra sources: planplus.rs dečje igraonice per city, and tickets.rs and Gigs Tix venues.
+- Evidence: IG first; FN rescue is on (zero-hit venue sites go to social).
+- Contacts: about 47.5% of firms lack own-domain email, so expect B2/C. Mall marketing and centre managers come via X-ray (LinkedIn 25.5%); the igraonica owner/director via APR per-entity.
+- Email is held (data_complete).
+- Feasibility: malls number about 185 (OSM) to about 300 (Google), so a target of '500 RS mall leads' is blocked per org and proposed as lead_unit=person or merged ICPs.
+
+HR:
+- Extra sources: Ulaznice.hr organisers and venues; Entrio via partnership.
+- Evidence: FB first.
+- Hotels: the lexicon adds Kinderclub, mini club and animazione, with kamp/autokamp/OPG as negatives.
+- DMs: X-ray (31%) and sudreg APEX uprava.
+- GREEN tier for org-published addresses.
+
+ME:
+- Sources: DataForSEO hotels (coastal sites in en/ru/de, so the lexicon adds those terms), about 20 malls, play centres, Gigs Tix ME.
+- Evidence: IG first. Org-level output only.
+
+LATER COUNTRIES (adapter hooks only):
+- SI:
+  - registers: AJPES PRS open data (no persons), the ePRS person view (free login, per entity), the Centralni register društev (with representatives);
+  - events: mojekarte.si kids genres 50/500/501/504/507/508 (crawl-delay 10);
+  - policy: published_contact_only.
+- XK:
+  - register: the ARBK open export;
+  - evidence: FB first;
+  - policy: public_source_ok for org-published addresses only.
+- BA:
+  - registers: three APEX registers, per entity; OpenSanctions only with a commercial licence;
+  - events: kupikartu.ba;
+  - lexicon: ijekavian Cyrillic for Republika Srpska;
+  - evidence: FB first;
+  - policy: RED until counsel; the Art. 23 objection notice is mandatory.
+- MK/AL:
+  - sources: DataForSEO, Overture, Wikidata, and the data.gov.mk CC0 municipal lists;
+  - persons: Topograph pilot for representatives;
+  - evals: own mk and sq eval sets are required (Mistral is excluded for mk);
+  - policy: RED.
+
+==  campaign_model 
+ 1) CAMPAIGN SPEC (input):
+- country and icp_keys[];
+- condition (natural language) and personas[] (ordered);
+- lead_target, with lead_unit org | person (default org = a qualified org with ≥1 persona-matched person; up to 3 persons when person);
+- min_contact_tier and count_rule (sendable_now | data_complete), defaulted per country from jurisdiction_policy;
+- evidence_policy A | A+B and recency_months (default 12);
+- budget_usd, max_cpl_usd, daily_org_cap;
+- delivery_mode just_in_time | bulk, with outreach_capacity_per_week;
+- levers {fn_rescue, hosted_events, reverse_fb, precision_mode, finder, li_byname}, each with a cap;
+- optional deadline.
+
+2) COMPILE (S0): one strong-LLM pass, then a human diff/approve.
+(a) ICP → source map.
+- NACE/KD/NKD codes: 85.10 kindergartens, 85.20 primary schools, 91.01 libraries, 91.02 museums, 90.04 cultural centres, 93.11/93.12 sports, 93.21/93.29 play centres, 55.10 hotels.
+- Malls use the DataForSEO 'shopping_mall' category plus a name regex ('TC|tržni centar|ТЦ'), never NACE 68.20.
+- DataForSEO categories are validated by aggregation counts. Plus Overture taxonomy, OSM tags (amenity=kindergarten, tourism=museum, amenity=library, amenity=arts_centre/community_centre, shop=mall), Wikidata classes, and registry selectors (HR association codes 12.x sport, 6.x culture, 9.x education; RS APR NGO areas).
+(b) Condition → condition pack.
+- STRONG/AUD/ACT/NEG lexicons per script: sr-Cyrl, sr-Latn ekavian, ijekavian Latin and Cyrillic (hr/bs/cnr), plus ASCII folds with both đ→dj and đ→d. Lexicons are chosen by country plus script, never by hr/sr/bs/cnr language ID.
+- Page-path lexicon.
+- Rubric: tier A = dated activity inside the window, on the org's own channel or a ticket portal; tier B = declared ongoing programme; NO = ≥6 months of dated coverage with no match; explicit exclusions (animator agencies, kids' menus, autokamp, one-off sponsorships).
+- JSON schema and few-shots (synthetic first, replaced by calibration labels).
+- condition_key for reuse.
+(c) Personas → localized title pack per country, script and gender, mapped to tiers.
+- T1 head: direktor/direktorka/директор, upravnik/управник, v.d. direktora (RS); ravnatelj/ravnateljica, direktor/direktorica (HR); direktor/direktorica (ME); predsjednik/predsednik, tajnik/sekretar (associations).
+- T2 marketing/PR: menadžer marketinga, voditelj/ica or rukovodilac marketinga, PR menadžer, odnosi s/sa javnošću; malls: upravnik/menadžer tržnog centra, voditelj centra, center manager.
+- T2 programmes/events: urednik dečjeg/dječjeg programa, programski direktor, koordinator programa, organizator događaja/manifestacija, muzejski pedagog, kustos-pedagog, bibliotekar dečjeg odeljenja / dječji knjižničar, školski pedagog, menadžer igraonice.
+- T3: other staff. Animators are excluded.
+The same map drives extraction role-mapping, X-ray query terms and persona scoring.
+(d) Feasibility (see S0) and a calibration plan.
+
+3) PRIORITISATION: priority = p_qual × p_contact(tier ≥ min) / E[cost].
+- p_qual: logistic score over free features (registry-text lexicon band, category exactness, own website, events path in sitemap, JSON-LD Event, ticket-portal organiser or venue, known FB/IG link, size proxy, city population), blended per stratum with Beta(α,β) posteriors.
+- p_contact: registry person availability (HR Osobe/MZO ≈ 0.95 for names), own domain, published emails, free-mail-only, team page, LinkedIn likelihood, and the country policy tier.
+- E[cost]: Σ P(enter stage) × unit cost. Roughly $0.001 for an org with a website vs $0.006 for one that needs social.
+- Signal-hit orgs (S3 or R1) go first.
+
+4) WAVES:
+- Wave 0 probe: 300 orgs stratified by decile.
+- Calibration: 60 orgs labelled by the user (about 15 minutes); disagreement above 15% forces a rubric/lexicon revision, re-run on cached text only.
+- Then the planner formula with the in-flight term, and the 70%-terminal release gate.
+- Thompson sampling 90/10 keeps priors calibrated and measures recall.
+- UNCERTAIN orgs are parked with recheck_at at the next seasonal peak, a major source of late conversions in small universes.
+
+5) LEAD ACCOUNTING AND JUST-IN-TIME PERSONS:
+- Org-level qualification runs ahead freely; it holds no personal data.
+- Person enrichment (S9–S10) is throttled to outreach_capacity_per_week in just_in_time mode, so every person is contacted or notified within 30 days of creation (GDPR Art. 14(3)(a)).
+- In bulk mode the user commits to that window at export (the contact_by date).
+- A lead counts only per S11 rules. Reports show counts and cost per lead per tier (A1/A2/B1/B2/C/D), so RS call-ready leads and ME org-level leads are never presented as verified-email leads.
+
+6) STOPPING RULE: (a) ready + expected in-flight ≥ target; (b) budget; (c) marginal CPL above 3× the running median and above max_cpl for 2 consecutive waves, which pauses and asks; (d) exhausted (remaining E[leads] below 5% of the shortfall), which produces a shortfall report with ranked, costed expansions (accept tier B, widen recency to 24 months, add adjacent ICPs/cities/countries, lead_unit=person, enable R1 recall mode, enable the finder where lawful); (e) deadline. Orgs never scanned stay in the universe for future campaigns.
+
+7) REUSE ACROSS CAMPAIGNS:
+- Shared: universe, pages (90 days), social text (60–90 days), domain facts, and verdicts keyed by (org, condition_key, evidence_hash, prompt_version).
+- Same condition: verdicts reused at $0. New condition: S6–S7 re-run on cached text for about $0.3–0.5 per 1k orgs, with no re-crawl.
+- Persons are NOT reused after their TTL; registry staging is re-joined fresh.
+
+WORKED EXAMPLES:
+(i) '500 leads, HR museums + libraries + cultural centres, kids/family events'. Universe ≈ 800 orgs. Prior q ≈ 0.55 gives about 440 qualified; c(B1+) ≈ 0.7 gives about 310 org-leads. Org-level is infeasible, so S0 proposes lead_unit=person (ravnatelj + muzejski pedagog / voditelj dječjeg odjela, about 1.6 persons per org, ≈ 500) or adding HR kindergartens. Variable cost is about $3 for scanning plus about $2 for persons; fixed infrastructure dominates.
+(ii) '500 leads, RS play centres + private kindergartens, kids events'. Universe ≈ 2k (planplus + DataForSEO + APR 85.10). Ranked effective q ≈ 0.5 and c(B1, data_complete) ≈ 0.45 give about 2.2k scans, ≈ $8 variable. Leads are delivered as call-ready plus held verified email until the counsel memo arrives.
+
+== ARCH
+  [components] MONOREPO (uv, Python 3.12):
+- /pipeline: pydantic v2, psycopg 3 async; SQL in files, no ORM.
+- /supabase/migrations: the single schema source; generated TS types feed the console.
+- /prompts: versioned prompt and JSON-schema files; prompt_version = content hash.
+- /evals: gold sets and the runner.
+- /fixtures: recorded adapter responses for contract tests and canaries.
+- /console: Next.js, from Phase 2.
+
+RUNTIME PROCESSES (Docker Compose):
+- planner: periodic tasks for wave release, reaper, nightly ledger reconciliation, retention/TTL purges, registry refresh crons, canary suite, progress snapshots.
+- worker-ingest: registry bulk loaders, DataForSEO, DuckDB over Overture/OSM, Wikidata.
+- worker-crawl: Crawlee + trafilatura/selectolax/extruct, with the Cloudflare Browser Run client.
+- worker-browser: Playwright for HR sudreg APEX and RS APR; 2 contexts, serialised per register.
+- worker-llm-org: OpenRouter sync, 32 requests in flight, masked text only.
+- worker-llm-eu: Vertex AI EU and Mistral EU; the only process allowed to send names.
+- worker-social: apify-client with webhooks, ScrapeCreators, IG Business Discovery.
+- worker-io: SERP, DNS/MX, verifiers.
+- api: FastAPI for console commands, exports, and Apify/DataForSEO webhooks and postbacks; verifies Supabase JWTs.
+- Caddy.
+
+SHARED LIBRARIES:
+- normalise: cyrtranslit, folds, phonenumbers, tldextract/idna, legal-form stripping.
+- lexicon matcher, PII masker (regex + page-type exclusion + gazetteer, optional CLASSLA-Stanza), quote verifier.
+- policy engine (pure Python, versioned, unit-tested over a country × tier × channel matrix).
+- gateway (see provider_abstraction).
+
+OBSERVABILITY: Sentry, structlog JSON to Grafana Cloud Loki, Grafana dashboards on read-only Postgres views, and Healthchecks.io heartbeats.
+Dashboards: funnel/ETA per campaign; spend by provider, stage and day vs budget; provider success, latency and circuit state; queue depth and oldest job; quality (parse failures, quote-verify failures, escalation rate, prefilter-audit false negatives, QA acceptance).
+Each alert has a one-page runbook in the repo.
+  [orchestration] ENGINE: Procrastinate, a Postgres-native Python task queue (LISTEN/NOTIFY + SKIP LOCKED, retries, queueing locks, per-key locks, periodic tasks, async workers), on the same Supabase Postgres.
+
+WHY: the state change and its enqueue commit in one transaction, so no work is lost or duplicated. Nothing extra to run or pay for. Every job is visible in SQL.
+
+REJECTED:
+- Temporal: needs a cluster or Cloud and a new programming model for short, idempotent jobs.
+- Prefect/Airflow: DAG-oriented and would duplicate per-org state; lead-target waves are data-driven loops.
+- Celery + Redis: a broker to operate, no transactional enqueue, weak visibility.
+- Apify as orchestrator: lock-in and compute markup.
+- Bare pgmq/Supabase Queues: retries, cron and locks would have to be rebuilt.
+- Escape hatch: DBOS Transact on the same Postgres if Phase-4 sequences need long-running durable workflows.
+
+STATE: the durable truth is a per-org state machine in campaign_org.status (candidate → released → fetched → prefiltered → qualify_* → social_* → qualified | rejected | uncertain | parked → people_* → email_* → lead_ready | no_contact | failed). Jobs carry IDs only and work in batches: 50 orgs per crawl job, 20 per LLM job, 200 profiles per Apify run, 100 emails per verify job, 1 entity per registry job. That keeps the job count near 20k/month at 50k orgs.
+
+IDEMPOTENCY:
+- Stage transitions are compare-and-set (UPDATE … WHERE status='crawl_running'), and every write is an upsert on a natural key.
+- Content-addressed caches:
+  - page (url, content_hash, 60–90 days);
+  - llm_cache sha256(model | prompt_version | schema | input);
+  - serp_cache (query, gl, hl, 30–90 days);
+  - social (platform, handle, ISO week);
+  - verify (email, 30 days);
+  - registry (scheme, id, cadence).
+- External long-running work is two-phase. The submit task writes the Apify run ID, DataForSEO task ID or similar to provider_call BEFORE polling. A webhook, postback or poller then enqueues a collect task that is idempotent on that ID, so a restart never pays twice.
+- A reaper re-queues rows stuck in *_running for more than 30 minutes.
+
+QUEUES AND RATE LIMITS (one process per provider class, aiolimiter buckets from provider_route.params; a Postgres token-bucket table only if workers scale horizontally):
+- crawl: 2 concurrent per domain, about 100 global, robots crawl-delay honoured.
+- render: 4.
+- llm_org: 32 in flight. llm_eu: 16.
+- apify: plan concurrency. scrapecreators: 10. serp: 10.
+- registry_rs_apr: 1 worker, 1 request per 10 s. registry_hr_sudreg: 6/min, with a Procrastinate lock per register.
+- ig_bd: 180/h. verify: 5.
+
+RETRIES BY ERROR CLASS:
+- Transient (timeouts, 429, 5xx): 5 attempts, exponential backoff with jitter, Retry-After honoured; a 429 also pauses that provider's bucket.
+- Schema: 1 repair retry, then the next route.
+- Permanent: the stage is marked failed with error_class.
+- Quota or budget: rescheduled in 15 minutes and the campaign flagged budget_blocked.
+- Circuit breaker: 30% or more errors over the last 50 calls, or a failed canary, opens the circuit for 15–30 minutes and the router falls through to the next ranked adapter.
+
+BUDGETS:
+- Hierarchical budget rows: global/month, provider/month, campaign, campaign×stage, and day.
+- The gateway reserves the estimated cost atomically on all applicable rows in one transaction: UPDATE budget SET reserved_usd = reserved_usd + :est WHERE … AND spent_usd + reserved_usd + :est <= limit_usd RETURNING. Any missing row means rollback and defer.
+- Apify runs start with maxTotalChargeUsd equal to the reservation.
+- After each call the gateway settles the actual cost (DataForSEO cost field, OpenRouter usage.cost, Apify usageTotalUsd, verifier credits) and releases the remainder.
+- An anomaly guard pauses a stage when actual/estimated cost exceeds 1.3 over the rolling last 200 calls.
+- Nightly reconciliation against vendor balances alerts on more than 10% drift.
+- Kill switch: provider_route.enabled=false is picked up by workers within 30 s.
+
+SUPABASE: Supavisor session-mode pooler (LISTEN/NOTIFY does not work in transaction mode) or a direct IPv6 connection from Hetzner, with at most 5 connections per process.
+  [data_model] All tables in Supabase eu-central-1 with uuid PKs. RLS is on everywhere; the service role is used only on the VM.
+
+SHARED ORG LAYER:
+- org(org_id PK, country, org_kind[legal_entity|location], parent_org_id FK, icp_class[public|ngo_club|private], icp_types[], name_orig, script, name_latn, key_ascii_dj, key_ascii_d, key_digraph, acronym_keys, legal_form, nace[], municipality, city, geom geography, website_domain, has_own_domain, phones_e164[], size_proxy jsonb, status[active|closed|parked], prov jsonb field→source_record_id, first_seen, refreshed_at)
+  - GIN pg_trgm on the name keys; GIST on geom.
+- org_identifier((scheme, value) PK, org_id FK, source_record_id)
+  - schemes: HR_OIB, HR_MBS, RS_MB, RS_PIB, ME_PIB, SI_MS, XK_NUI, AL_NIPT, MK_EMBS, BA_JIB, GMAPS_CID, PLACE_ID, DFS_ID, OVERTURE_GERS, OSM, WIKIDATA, FB_PAGE_ID, IG_USER, ULAZNICE_ORG, DOMAIN.
+- source_record(id, adapter, adapter_version, source_key, country, licence, outreach_use bool, payload jsonb [whitelisted], payload_hash, fetched_at, org_id, match_method, match_score)
+  - UNIQUE(adapter, source_key, payload_hash).
+- org_text(org_id, kind[registry_goals|target_groups|ngo_areas|activity_desc], text, source_record_id).
+- registry_person_staging(scheme, registry_id, full_name, role_raw, valid_from, snapshot_at)
+  - transient: overwritten on each refresh, never exported, service-only RLS, no personal IDs or addresses.
+- page(page_id, org_id, url_canonical, final_url, kind[home|events|about|contact|team|pdf_plan|other], http_status, content_hash, script, render_mode, text_len, storage_key, lastmod, fetched_at, expires_at)
+  - UNIQUE(url_canonical, content_hash).
+- page_signal(page_id FK ON DELETE CASCADE, jsonld_events, dates[], socials[], emails[], phones[], ids jsonb, people_blocks_ref).
+- event_signal(id, source, url, title, start_date, venue_org_id, organizer_org_id, organizer_kind[icp|venue|agency], is_kids_family, matched_terms, campaign_id NULL).
+- social_profile(id, org_id, platform, handle, platform_id, match_method, match_score, last_post_at, fetched_at, payload_key, expires_at)
+  - UNIQUE(platform, handle).
+- social_post(profile_id, url, posted_at, text_masked, ocr_masked, expires_at).
+- contact_point(id, org_id, person_id NULL, channel[email|phone|form|fb_inbox|ig_dm|linkedin], value, value_norm, email_class[personal_work|role|org_freemail|personal_freemail], provenance[org_published|registry|org_social|pattern|finder:<v>|vendor:<v>], source_url, excerpt, snapshot_sha256, observed_at, verify_status[valid|invalid|catch_all|unknown|freemail_published|not_checked], verifier, verified_at, tier[A1|A2|B1|B2|C|D])
+  - UNIQUE(org_id, channel, value_norm, person_id).
+- domain_fact(domain PK, mx_provider, is_freemail, catch_all, catch_all_checked_at, email_pattern, pattern_support_n, last_bounce_at).
+- person(person_id, org_id, campaign_id, full_name, name_latn, name_keys, role_raw, role_norm, persona_key, role_tier[T1|T2|T3], source_type[registry|org_site|org_pdf|org_social|linkedin_xray|vendor], source_ref, source_url, snapshot_sha256, linkedin_url, lawful_basis, lia_id, first_seen, last_confirmed, stale_flag, notice_sent_at, first_contact_at, objection_at, purge_after)
+  - no address, birthdate or personal-ID columns;
+  - CHECK constraints reject 11- and 13-digit numerics (OIB/JMBG) in text columns.
+
+CAMPAIGN LAYER:
+- icp(icp_id, key, version, source_map jsonb).
+- condition(condition_key PK, text, embedding vector, lexicon, path_lexicon, rubric, json_schema, fewshots, calibration, version).
+- persona_pack(id, country, titles jsonb → persona_key and role_tier).
+- campaign(campaign_id, name, country, icp_ids[], condition_key, persona_pack_id, lead_target, lead_unit, min_contact_tier, count_rule, evidence_policy, recency_months, budget_usd, max_cpl_usd, daily_org_cap, delivery_mode, outreach_capacity_per_week, levers jsonb, deadline, status[draft|approved|running|paused|budget_blocked|exhausted|done], current_spec_version, approved_by).
+- campaign_spec((campaign_id, version) PK, icp_mapping, persona_map, prior_weights, policy_snapshot, signal_queries, feasibility, approved_at).
+- campaign_org((campaign_id, org_id) PK, stratum, decile, p_qual, p_contact, est_cost, priority, wave_no, status, prefilter_band, verdict_id, recheck_at, cost_usd, last_error_class, updated_at)
+  - INDEX(campaign_id, status, priority DESC).
+- stratum_stats((campaign_id, stratum) PK, alpha_q, beta_q, alpha_c, beta_c, n_released, spend_usd).
+- wave((campaign_id, wave_no) PK, kind[probe|calibration|exploit|explore], released_n, projected_leads, actual_leads, spend_usd, released_at).
+- evidence_bundle(id, org_id, prefilter_version, masking_version, content_hashes[], snippets_ref, hits, token_est).
+- verdict(verdict_id, org_id, condition_key, evidence_hash, prompt_version, model_route_id, verdict[yes|no|uncertain|no_signal], evidence_tier, confidence, audience, event_types, last_event_date, escalated, tokens_in, tokens_out, cost_usd)
+  - UNIQUE(org_id, condition_key, evidence_hash, prompt_version).
+- evidence(verdict_id FK, channel[web|fb|ig|event|registry], url, quote_orig, quote_en, event_date, verified).
+- lead(lead_id, campaign_id, org_id, person_id NULL, best_contact_id, tier, persona_key, score, counted, count_reason, channel_eligibility jsonb, policy_version, art14_source_text, contact_by, qa_status, qa_reason, status[ready|exported|in_outreach|replied|suppressed|expired], exported_at)
+  - UNIQUE(campaign_id, org_id, person_id).
+- manual_task(id, lead_id, kind[call|linkedin|form|fb_inbox|ig_dm], script, ne_zovi_checked_at, outcome, done_by, done_at).
+
+OPS LAYER:
+- provider_call, the cost ledger (id, ts, provider, adapter_version, capability, purpose, campaign_id, org_id, stage, units, unit_type, est_usd, actual_usd, request_hash, cache_hit, status, error_class, latency_ms, external_run_id).
+- budget((scope, scope_key, period) PK, limit_usd, reserved_usd, spent_usd, hard).
+- provider_route(capability, purpose, country, rank, adapter, params, enabled, circuit_state, circuit_until, residency, pii_allowed, tos_class).
+- model_route(purpose, rank, endpoint[openrouter|google_byok|vertex_eu|mistral_eu], model_id, provider_params, reasoning, max_tokens, price_in, price_out, prompt_version, eval_run_id, enabled).
+- llm_cache and serp_cache.
+- provider_limit.
+- canary(adapter, fixture, expected, last_ok).
+- procrastinate_* tables.
+
+COMPLIANCE LAYER:
+- jurisdiction_policy((country, version) PK, email_mode, email_discovery_mode[published_only|pattern_allowed|none], allow_named_send, allow_generic_send, named_freemail_mode[hold|single_manual|allow], person_processing_enabled, llm_person_endpoint, default_count_rule, default_min_tier, phone_rules jsonb, objection_sla_days, uncontacted_person_ttl_days, unengaged_ttl_days, notice_template_ids, representative_required, transfer_constraints, counsel_ref, effective_from).
+- lia_record(lia_id, country, icp_class, version, doc_ref, approved_at).
+- notice_template(id, lang_script, channel, version, body).
+- suppression(hash PK, hash_type[email|domain|phone|org], reason, source, created_at); never purged.
+- export_audit(id, user_id, campaign_id, n_rows, destination, policy_version, ts).
+- dsar_request.
+
+EVAL LAYER: eval_set, eval_item(org_id, lang_group, condition_key, gold, gold_evidence_url, labeller, split), eval_run(route, metrics jsonb, cost), eval_prediction.
+  [provider_abstraction] CAPABILITY PROTOCOLS (typing.Protocol with pydantic I/O): DiscoverySource, RegistryAdapter(mode bulk | per_entity_api | headless), PortalAdapter/EventSource, Fetcher, Renderer, SerpProvider, SocialProfileProvider(platform), SocialEventsProvider, PersonSource(country), EmailVerifier, EmailFinder, LLMTask.
+
+ADAPTER METADATA: estimate(request) → USD; parse_cost(response) → USD; rate limits; residency (eu | us | cn | mixed); pii_allowed; ToS class (official | licensed | scraping-grey); storage rights (Brave excluded: no storage right); output licence (CC-BY-NC sources set outreach_use=false); health/circuit.
+
+GATEWAY: every call goes through gateway.run(capability, purpose, request, ctx):
+1. Resolve the ranked chain from provider_route/model_route, filtered by country, PII flag (name-bearing payloads only to pii_allowed EU adapters), enabled flag and circuit state.
+2. Check the cache.
+3. Reserve the budget atomically.
+4. Take a rate-limit slot.
+5. Call, with retries and pydantic validation.
+6. Settle the cost with the adapter version.
+7. On a permanent or circuit failure, fall through and record fallback_used.
+Routes are seeded from YAML and editable in the database, so changing one is a data change, not a deploy.
+
+INITIAL LLM ROUTES (code uses task names, never model IDs):
+- qualify: z-ai/glm-5.3-flash on OpenRouter (provider.only novita, parasail, baseten, tenstorrent; quantizations fp8/bf16; require_parameters; zdr; data_collection=deny; reasoning off), then google/gemini-3.1-flash-lite (BYOK), then deepseek-v4.1-flash pinned to DeepInfra (A/B only).
+- qualify_escalate: the Phase-0 eval winner among claude-haiku-5.5 (high effort, budgeted thinking), glm-5.3-flash reasoning=high, and gemini-3.6-flash BYOK (thinking low).
+- extract_people, employer_match and pdf_people: gemini-3.1-flash-lite on Vertex AI EU, then mistral-small-3.2 on Mistral EU (not mk), then gemini-3.6-flash on Vertex EU.
+- vision: gemini-3.1-flash-lite sync with inline downscaled images.
+- compile: Haiku 5.5 high or Gemini 3.6 Flash.
+- classify_event and match_disambiguate (org data only): GLM.
+
+NON-LLM CHAINS:
+- serp: Apify scraperlink (limit=10, gl), then DataForSEO standard queue (non-expiring), then Serper (2.5k free, real-time only).
+- maps: DataForSEO Listings, then Apify compass, then gosom.
+- js_fetch: local Playwright, then Cloudflare Browser Run, then Jina Reader.
+- ig: Business Discovery, then apify/instagram-profile-scraper, then HikerAPI.
+- fb: ScrapeCreators, then the Apify FB posts and pages actors.
+- fb_events: alfalfa, then scrapegeist, then the official actor.
+- verify: Reoon (10k) or MillionVerifier (50k), plus an EU verifier for named addresses if required.
+- finder (policy-gated): Icypeas, then Hunter.
+- registry_persons: own Playwright adapters (RS APR, HR sudreg), then the studio-amba actor, then Topograph.
+
+TESTING:
+- CI contract tests replay recorded fixtures.
+- A daily 06:00 canary runs against known fixtures (an HR museum site, an FB page, an IG handle, an APR entity, a sudreg entity, an Ulaznice organiser, a DataForSEO category) and auto-disables failing routes.
+- A 20-item eval smoke run happens on every prompt or route change.
+- Each adapter is about 100–200 lines, so a broken one is a one-file fix.
+  [ui] DECISION: Next.js is feasible and recommended, but as a thin operations console from Phase 2 (weeks 8–12), not before.
+
+Phases 0–1:
+- No custom UI. Typer CLI: campaign create | compile | diff | approve | start | pause | release | export, and evals run.
+- Supabase Studio for inspection and Grafana for dashboards.
+- One Google Sheet per campaign for lead delivery and for calibration/eval labelling, through an import script.
+- The bottleneck in these phases is pipeline quality, not screens.
+
+Phase 2 console (Next.js App Router, TypeScript, shadcn/ui, TanStack Table, generated Supabase types). Hard rules:
+- it never calls vendors and never runs pipeline or policy logic;
+- reads go through RLS-protected read-only Postgres views with Supabase Auth (Google SSO; roles admin, operator, reviewer);
+- mutations go to FastAPI command endpoints, which enqueue Procrastinate jobs, or to SECURITY DEFINER RPCs for trivial updates;
+- Supabase Realtime on campaign_progress drives the live funnel.
+Screens:
+(1) campaign wizard, spec diff/approve and feasibility, with expansion suggestions;
+(2) run dashboard: target progress by tier, funnel, spend vs budget, ETA, waves, stop reason;
+(3) org explorer: stage timeline, evidence quotes with URLs and dates, re-run a stage;
+(4) lead QA and calibration labelling with hotkeys; rejections become eval items;
+(5) manual task queues: RS call list with script and 'Ne zovi' status, LinkedIn manual messages, FB/IG inbox, contact forms;
+(6) compliance console: policy rows, suppression search/add, objections, TTL queue, export audit, DSAR lookup;
+(7) evals and route promotion.
+
+Phase 4: CRM objects (accounts, contacts, activities, pipeline Kanban); AI-draft editor, grounded in stored evidence, in the org's language and script, with the mandatory identity, opt-out and Art. 14 footer and human approval; sequence builder or sequencer sync that calls the policy engine at enqueue.
+
+RATIONALE: Python stays the only component that touches providers and personal-data routing, so the console cannot leak keys or bypass the policy gate. Generated types and RLS views keep the console small (one frontend engineer, about 3–4 weeks for v1).
+
+HOSTING: self-hosted standalone build on the Hetzner VM behind Caddy, not Vercel. Vercel Hobby forbids commercial use; Pro adds about $20 per seat and another US processor touching lead tables, for no benefit at this scale.
+
+FALLBACK: if there is no frontend developer, Retool or Appsmith on the same views and RPCs; schema and RLS stay unchanged.
+  [deployment] SUPABASE: Pro pinned to eu-central-1 (never the generic 'Europe' region). Small compute at 10k orgs/month; Medium at 50k only if CPU or connections demand it. Storage bucket 'pages' holds zstd text and extracted JSON with a 90-day purge job; move to Hetzner Object Storage (EU) beyond about 100 GB. Daily backups, PITR optional, plus a nightly pg_dump to a Hetzner Storage Box.
+
+COMPUTE: one Hetzner DE/FI VM (4 vCPU / 8 GB, about €20–30; OVH/Netcup if Hetzner lacks capacity) running Docker Compose with all workers, the api, Playwright and, from Phase 2, the Next.js console behind Caddy. A second VM for worker-crawl and worker-browser is added at about 50k orgs/month.
+
+NETWORK: a €5–10 regional egress VPS in RS or HR (WireGuard/Squid), used only by adapters for geo-blocking government hosts (gov.me, data.gov.me, opendata.geosrbija.rs, openapi.apr.gov.rs, later crm.com.mk and qkb.gov.al). The APR intermediate CA bundle is shipped; verify=False is never used. Cloudflare Workers Paid ($5) for Browser Run.
+
+SECRETS: SOPS/age-encrypted env files; the service-role key and provider keys exist only on the VM.
+
+CI/CD (GitHub Actions):
+- ruff and pyright;
+- unit tests, including normalisation, PII-drop and CHECK-constraint tests, masking recall and policy-matrix tests;
+- adapter contract tests;
+- lexicon-recall regression and a 20-item eval smoke run on prompt or route changes;
+- then build the image, apply migrations, and deploy over ssh with docker compose pull && up -d.
+
+MONITORING: Sentry free tier, Grafana Cloud free tier, Healthchecks.io per cron, alerts to Slack or Telegram. Alert when:
+- provider success is below 80% for 1 h;
+- the oldest job is over 2 h old;
+- daily spend exceeds 120% of plan;
+- parse failures exceed 5%;
+- escalation exceeds 15–25%;
+- a canary fails;
+- a campaign becomes budget_blocked;
+- the TTL purge backlog grows.
+
+DPAs signed: Supabase, Hetzner, Google Cloud (Vertex EU), Mistral, OpenRouter, Apify (EU/US processing), ScrapeCreators, DataForSEO, the verifier(s), and Icypeas when enabled. A sub-processor list is kept in the repo.
+
+== COST
+ ASSUMPTIONS (per 1,000 orgs scanned, i.e. released into S5+; every rate is re-measured in Phase 0 and after each probe wave):
+
+Mix: 40% public institutions, 25% NGOs/clubs, 35% private venues. 60% have an own website.
+
+Discovery: 40% of scanned orgs come from DataForSEO, with 1.5 listings pulled per scanned org. Price is $0.372 per 1k items × 1.3 overhead = $0.48 per 1k useful listings. Per 1k scanned: 0.4 × 1.5 × $0.48 = $0.29.
+
+Crawl: about 5 requests per website org, local Playwright first, Cloudflare Browser Run for about 5% of orgs. Variable cost ≈ $0.05 (at 50k: about 25 browser-hours, of which 15 h are billed at $0.09).
+
+LLM qualification: 50% of scanned orgs reach the LLM. GLM-5.3-Flash sync at list price: 1.5k cached × $0.02/M + 3k × $0.12/M + 300 × $0.38/M = $0.0005 per org. 500 orgs × $0.0005, plus 4% repairs = $0.26.
+
+Escalation: 12% of LLM'd orgs (60). Budget route is Claude Haiku 5.5 at high effort, with the 30% tokenizer inflation: 13k × $0.10/M + 2.6k × $0.50/M = $0.0026, so $0.16. Pessimistic route is Gemini 3.6 Flash at the 2027 price: 10k × $1.50/M + 2k × $7.50/M = $0.03, so $1.80.
+
+Social: 45% gating (450 orgs), including no-website orgs and the false-negative rescue.
+- SERP: 225 orgs need search at 1.5 queries, plus 135 snippet pre-checks, at $0.0005 = $0.24.
+- IG: 233 fetches, 60% free via Business Discovery; 93 × $0.0023 = $0.21.
+- FB: 284 orgs × 4 ScrapeCreators credits. Freelance pack $1.88/1k credits gives $2.13; Business pack $0.99/1k gives $1.12.
+- Social LLM and vision: $0.18.
+- Total: $2.76 (Freelance) or $1.75 (Business).
+
+Misc (gray-zone matching, audit sample, retries): $0.10.
+
+Scan subtotal per 1k scanned: $3.62 at 10k/month (Freelance) and $2.61 at 50k/month (Business pack). Of this, $0.45 is billed through Apify (scraperlink SERP + IG scraper).
+
+Lead stage, per QUALIFIED org (just in time, only for leads needed):
+- Person extraction on the EU-only route: Gemini 3.1 Flash-Lite on Vertex EU at 6k in / 500 out = $0.00225, plus 10% escalation to Gemini 3.6 Flash EU at $0.023. Applied to 70% of orgs, plus a PDF on 20% = $0.0037.
+- X-ray SERP: $0.0003. EU employer check: $0.00024.
+- Verification: 2.5 checks per org. Inside the $9 Reoon daily plan at 10k (cap 15k checks/month); MillionVerifier 50k pack at $1.78/1k ($0.00445) at 50k.
+- Lead variable: $0.0043 per qualified org at 10k, $0.0087 at 50k.
+- Pattern guessing and finders are OFF at launch (published_only policy).
+
+Contactability: c = 0.5 means 50% of qualified orgs end as counted leads at tier A1/A2/B1, i.e. a named DM plus a verified or org-published email (the user's definition). B2/C/D outputs are extra and reported separately.
+
+FIXED PER MONTH:
+- 10k tier, total ≈ $105:
+  - Supabase Pro + Small compute: $25 + $15 − $10 credit, +$5 headroom = $35.
+  - Hetzner 4 vCPU/8 GB VM: $25.
+  - Regional egress VPS: $8.
+  - Cloudflare Workers Paid: $5.
+  - Apify Starter: $19. Counted as fixed; it covers Apify usage up to $19.
+  - Reoon daily plan: $9.
+  - Storage Box backups: $4.
+- 50k tier, total ≈ $170:
+  - Supabase Pro + Medium compute: $25 + $60 − $10, +$5 = $80.
+  - Two VMs: $50.
+  - Egress: $10.
+  - Cloudflare plus overage: about $7.
+  - Apify Starter: $19.
+  - Storage Box: $4.
+- Monitoring on free tiers: $0.
+- Prepaid packs (cash outlay, not monthly cost): DataForSEO $50 (non-expiring); ScrapeCreators $47 Freelance, then $497 Business (about 9 months at 50k); MillionVerifier $89 for 50k checks (the $449 1M pack only once usage is sustained at ≥40k checks/month); OpenRouter $10–20. No expiring Serper packs are bought.
+
+MONTHLY TOTALS (lean path, levers off):
+- 10k scanned, q=10%:
+  - Scan variable $36.2, of which $4.5 is inside the Apify credit, so +$31.7.
+  - Leads: 1,000 × $0.0043 = $4.3.
+  - Fixed: $105.
+  - Total ≈ $141.
+  - 1,000 qualified orgs, so $0.141 per qualified org.
+  - 500 leads, so $0.28 per lead all-in, $0.081 variable.
+- 10k scanned, q=25%:
+  - Scan +$31.7; leads 2,500 × $0.0043 = $10.8 (6,250 checks, inside the Reoon cap); fixed $105.
+  - Total ≈ $147.
+  - $0.059 per qualified org.
+  - 1,250 leads at $0.118 each all-in, $0.038 variable.
+- 50k scanned, q=10%:
+  - Scan variable $130.5. Apify usage is about $24 (IG + SERP + X-ray), so after the $19 credit scan adds +$111.5.
+  - Leads: 5,000 × $0.0087 = $43.8.
+  - Fixed: $170.
+  - Total ≈ $325.
+  - $0.065 per qualified org.
+  - 2,500 leads at $0.13 each all-in, $0.070 variable.
+- 50k scanned, q=25%:
+  - Scan +$111.5; leads 12,500 × $0.0087 = $109.4; fixed $170.
+  - Total ≈ $391.
+  - $0.031 per qualified org.
+  - 6,250 leads at $0.063 each all-in, $0.038 variable.
+  - If Supabase Small is enough at 50k, subtract $45.
+
+In practice the planner stops early. For example, a 500-lead campaign at ranked effective q ≈ 0.3 and c = 0.5 needs about 3.3k scans, about $15 of variable spend.
+
+COST SHARES (50k, q=10%): fixed infrastructure ≈ 52%, social (FB) ≈ 20% (the biggest variable line), lead stage ≈ 13%, LLM (qualification + escalation + persons) ≈ 11%, discovery ≈ 4%.
+
+YIELD LEVERS (metered, per campaign, capped):
+- Scrapegeist hosted events: about 24 orgs per 1k scanned × $0.045 (10 events × $0.004 + $0.005 organiser) = +$1.08 per 1k scanned, i.e. +$54/month at 50k.
+- R1 reverse FB events: $2.7–3 per 1k events, about $20–40 per 1k pre-qualified orgs, plus about $0.004–0.01 per org downstream. Default cap $40 per campaign; 3 campaigns ≈ +$120 + $30.
+- Precision-mode second opinion: about +$0.05 per 1k scanned.
+- Finder, where lawful: +$8.9 per 1k found emails.
+- LinkedIn by-name confirmation, if opted in: +$6 per 1k persons.
+- Levers-on example, 50k at q=10%: about $530/month, i.e. $0.21 per lead.
+
+REVERSE-CHANNEL BREAK-EVEN: forward cost per qualified org = scan cost per 1k ÷ q, i.e. $0.026–0.036 at q = 10% and $0.052–0.072 at q = 5%. Reverse cost is $0.02–0.04 plus about $0.005 downstream. So R1 is enabled on cost when q is below about 8%, and on recall whenever the forward pool cannot meet the target, whatever the cost ratio.
+
+PESSIMISTIC (50k, q=10%):
+- DataForSEO coverage too weak, so Apify compass at $3/1k: +$1.51 per 1k.
+- Gemini 3.6 Flash escalation: +$1.64.
+- 60% social gating: +$0.58.
+- JS-heavy crawl: +$0.10.
+- That gives scan ≈ $6.44 per 1k ($322 − $19 credit). Lead stage ≈ $0.045 per qualified org (Gemini 3.6 for all extraction, 4 checks at $3.9/1k, LinkedIn by-name) = $225. Fixed $170.
+- Total ≈ $700. At c=0.5 that is $0.28 per lead; at c=0.3, $0.47.
+
+SENSITIVITIES:
+- c = 0.3 (NGO-heavy, free-mail, catch-all): cost per lead × 1.67.
+- Each +10 points of social gating: +$0.39 per 1k at the Business pack, +$0.61 at Freelance.
+- Gemini 2027 price doubling affects only the escalation and person-escalation lines (≤ $2 per 1k scanned).
+- RS campaigns count data_complete leads (verified email held, or call-ready if opted in). ME campaigns are tier D.
+
+COST PER TIER: ledger cost is allocated per qualified org, so cost per tier-X lead = campaign spend ÷ count(X). Expected HR public-institution mix per qualified org: A1 15%, B1 55%, B2 5%, C 10%, none/D 15%. That gives c(A1–B1) = 0.70 and cost per email-tier lead = cost per qualified org ÷ 0.70.
+
+NOT INCLUDED:
+- Serbian counsel memo (≈ €1.5–3k) and HR named-address check (≈ €1k) as one-offs.
+- LIA/DPIA drafting.
+- Native-speaker eval labelling (≈ 30–60 h one-off) plus about 1 h of QA per campaign and about 2 h/week of ops.
+- Engineering time.
+- Phase-4 sending infrastructure (domains, mailboxes, warm-up, sequencer seats).
+- Possible RS/BA/AL local representative fees.
+
+== ROADMAP
+  - Phase 0: Foundations, measurement and ground truth | 3 weeks (weeks 1–3) | Platform:
+- Supabase eu-central-1 schema and migrations.
+- Procrastinate and the gateway skeleton: atomic budget reservation, ledger, caches, retries, circuit breakers.
+- Normalisation library with tests (cyrtranslit, đ folds, Macedonian digraphs, punycode, legal-form stripping).
+- jurisdiction_policy v1 seeded for HR/RS/ME (RS email and ME persons disabled).
+
+Adapters:
+- HR: Registar udruga (+ Osobe staging), MZO lists, MDC, MinFin budget users, Sudreg API.
+- RS: APR /companies and /ngo, Ministry of Culture sets, schools XLSX.
+- Open data: Overture DuckDB + Meta bridge, OSM, Wikidata.
+- DataForSEO Listings + Categories Aggregation.
+
+Measurement: a 1,500-org crawl sample (500 per country). Coverage table per (country × ICP):
+- DataForSEO recall against registries and OSM;
+- Overture FB-ID fill;
+- website and social-link rates;
+- own-domain email share;
+- prefilter pass and social-gating rates;
+- APR coverage of RS public ustanove.
+Also check:
+- that Gemini 3.1 Flash-Lite and 3.6 Flash are available on Vertex AI EU, and Mistral EU;
+- each verifier's processing location and DPA;
+- the IG Business Discovery app setup.
+
+Eval sets, labelled by native speakers:
+- 600 orgs (200 hr, 200 sr-Latn/cnr, 200 sr-Cyrl) for 'kids/family events';
+- 300 kontakt/tim pages for person extraction;
+- a 200-snippet masking test set.
+Models compared: GLM-5.3-Flash vs Gemini 3.1 Flash-Lite vs Haiku 5.5 vs DeepSeek V4.1 (pinned), plus the escalation candidates.
+
+Legal and BD:
+- Commission the RS memo, the HR named-address check and the ME phone question.
+- Draft LIAs and Art. 14 templates (hr, sr-Latn, sr-Cyrl, cnr).
+- Start Entrio outreach. | EXIT: - Coverage report with a written decision on how much to rely on DataForSEO per ICP class.
+- Primary and escalation routes chosen through the promotion gate: YES precision ≥0.90, recall ≥0.80, parse failures ≤1% after repair, quote verification ≥95%.
+- Prefilter recall ≥0.97 on gold positives.
+- Masking name recall ≥95%.
+- EU person-route name precision ≥0.95.
+- Cost model re-run on measured rates, within ±30% of plan.
+- 100% of paid calls appear in the ledger, and a budget hard stop is proven by an automated test.
+- Counsel engaged with delivery dates.
+  - Phase 1: Core funnel and CSV leads (CLI) | 4 weeks (weeks 4–7) | Pipeline stages:
+- S0 compiler CLI.
+- S2 entity resolution and priors.
+- S3 free portals: Ulaznice.hr, planplus.rs, tickets.rs, WDC seed.
+- S4 planner: probe 300 + calibration 60 + in-flight formula + stopping rules, with manual override.
+- S5 crawl, S6 prefilter + masking, S7 qualification + quote verification + escalation.
+- S9: registry staging join, website/PDF extraction on the EU route, persona mapping, JIT TTL.
+- S10: published emails, Reoon, tiers.
+- S11: policy gate, CSV/Sheets export with Art. 14 source text and contact_by date, QA sampler.
+
+Ops: Sentry, basic Grafana dashboards, contract tests.
+
+Pilot campaigns:
+(a) HR libraries, museums and cultural centres running kids/family programmes (sendable_now).
+(b) RS cultural centres + municipal PUs (data_complete, call-ready). | EXIT: - Each pilot delivers ≥150 counted leads, or its feasibility maximum, with zero manual DB edits.
+- Human QA of 100 leads per campaign:
+  - qualification precision ≥90%;
+  - person–role–org correctness ≥90%;
+  - delivered emails verifier-valid or org-published ≥90%.
+- Variable cost per lead ≤ $0.10.
+- Ledger within ±10% of vendor dashboards.
+- Planner overshoot ≤15%.
+- Zero OIB/JMBG/addresses stored (CI plus CHECK constraints).
+- Chaos test: disabling the primary LLM and primary SERP routes keeps the pipeline running on fallbacks.
+  - Phase 2: Social cascade, full people waterfall, compliance ops and Next.js console | 5 weeks (weeks 8–12) | Social (S8):
+- link-graph matcher, IG Business Discovery + Apify IG, ScrapeCreators FB, scraperlink SERP, vision;
+- false-negative rescue for social-first classes.
+
+People (S9):
+- RS APR and HR sudreg Playwright adapters;
+- X-ray with the EU employer check;
+- staleness rule.
+
+Coverage:
+- HR NGO/club campaigns (registry text + FB);
+- Gigs Tix adapter;
+- ME org-level campaigns;
+- seasonal recheck_at.
+
+Automation and ops:
+- automated waves with Thompson sampling;
+- canaries, full alert set, runbooks, kill switch;
+- TTL and retention jobs, suppression/objection workflow, export_audit, DSAR lookup.
+
+Next.js console v1: wizard and spec diff, funnel/cost dashboard, org explorer, lead QA and calibration labelling, manual task queues with 'Ne zovi' status, compliance console, evals. | EXIT: - A campaign with a target of ≥500 leads (or the largest feasible target) runs from approval to done unattended, with ≤2 h/week of ops, ≤15% overshoot and cost within ±20% of forecast.
+- Social stage ≤ $3 per 1k scanned at measured gating.
+- An HR NGO campaign delivers named representatives with org-published contacts.
+- An induced adapter failure is detected within 24 h and fails over automatically.
+- The policy gate blocks 100% of non-eligible exports in tests.
+- Drills: TTL purge, and objection-to-suppression in under 1 h.
+- A non-engineer runs a campaign end to end in the console.
+  - Phase 3: Scale to 50k/month and metered yield levers | 2 weeks (weeks 13–14) | Scale:
+- second VM, and Supabase Medium if metrics demand it;
+- ScrapeCreators Business pack and MillionVerifier pack.
+
+Levers:
+- R1 reverse FB events (alfalfa + scrapegeist), with triggers, caps, event-to-org ratio measurement and query-cell retirement;
+- scrapegeist hosted-events lever;
+- precision-mode second opinion.
+
+Other:
+- re-qualification of new conditions on stored text;
+- logistic prior refit per country × icp_class;
+- finder pilot only where the policy allows it. | EXIT: - ≥2.5k orgs/day sustained, with p95 time from release to decision under 24 h.
+- R1: precision ≥85% at ≤ $40 per 1k pre-qualified orgs; otherwise it switches off automatically.
+- A new condition on a cached universe costs ≤ $1 per 1k orgs.
+- Ranking gives ≥1.8× more leads per 1k scans than random order (A/B across waves).
+- Learned priors give ≥20% uplift over hand weights, or they are rolled back.
+  - Phase 4: CRM, AI-drafted outreach and sequences (HR first) | 5 weeks (weeks 15–19) | CRM:
+- CRM tables and pipeline/activity views in the console.
+
+Outreach:
+- Evidence-grounded first-touch drafts in the org's language and script, using the escalation-tier model on the EU route because drafts contain names. Each carries the mandatory identity, opt-out and Art. 14 footer, and needs human approval.
+- Integrate a sequencer (Smartlead, Instantly or lemlist), or build a minimal one, with policy.check at every enqueue.
+- Secondary sending domains with warm-up.
+- Reply and objection classification, with auto-suppression within 48 h.
+
+Rollout:
+- HR GREEN first.
+- RS only once the counsel memo is green. | EXIT: - First HR sequences live.
+- Bounce rate < 2% and spam complaints < 0.1%.
+- Objections processed within 48 h.
+- Zero policy-gate violations in the weekly audit.
+- ≥80% of AI drafts approved without edits by a native reviewer.
+- Reply-rate baseline dashboard live.
+  - Phase 5: Country expansion (SI, XK, BA, MK, AL) and partnerships | From week 20; about 2–3 weeks per country | For each new country:
+- a jurisdiction_policy row signed off by counsel;
+- register adapters: SI PRS + ePRS + Centralni register društev; XK ARBK export; BA APEX registers; MK/AL web sources + Topograph pilot;
+- lexicons: sl, mk, sq, and bs with ijekavian Cyrillic;
+- an eval set of ≥150 items per new language, with LLM route validation (Mistral excluded for mk);
+- portal adapters: mojekarte.si, kupikartu.ba.
+
+Partnerships and models:
+- Entrio data partnership.
+- Optionally, a fine-tuned BERTić/XLM-R prefilter trained on the accumulated LLM labels. | EXIT: For each country:
+- policy tier approved by counsel;
+- eval F1 within 3 points of HR/RS;
+- coverage audit done;
+- a pilot of ≥100 leads with QA ≥90%;
+- cost per lead within 2× of HR/RS.
+
+== RISKS
+  - DataForSEO (Google-derived) coverage of small Balkan venues is unmeasured; ME, RS kindergartens and play centres may be thin. => Phase-0 recall audit against registries, OSM and planplus.rs. Registries come first for institutions. Fallbacks: Apify compass, gosom, or a Maps SERP city grid; R1 in recall mode. Even the compass fallback keeps scan cost under about $6.5 per 1k.
+  - Qualification and contactability rates (q, c) behind the cost model are assumptions. => Measure them in Phase 0. The probe wave and the 60-org calibration set re-estimate per stratum, and Beta posteriors plus 10% exploration keep them calibrated. Feasibility is re-checked after the probe, and max_cpl stops runaway spend.
+  - Serbian cold email may need prior consent (ECA Art. 148, RSD 0.5–2M), leaving the first market with no emailable leads. => RS email is held by policy and RS leads are data_complete (verified email held, or call-ready). First touch goes through landline, contact form, page inbox or manual LinkedIn queues, with the 'Ne zovi' check. Commission the narrow counsel memo in Phase 0, and unlock instantly by changing the policy version. Automated sequences start in HR.
+  - Fragile scrapers and community actors (alfalfa and scrapegeist have about 50 users each, the sudreg actor has 1), Meta anti-bot measures, and portal migrations (Gigs Tix moving to Entrio) or APEX changes. => Capability adapters with at least 2 ranked fallbacks; daily canaries with automatic circuit-open; fixture contract tests; our own Playwright adapters for registers; Apify maxTotalChargeUsd; caching; parked UNCERTAIN orgs re-checked later; pursue an Entrio data partnership.
+  - Model churn and price shocks: GPT-5-nano leaves OpenRouter 2026-12-11; Gemini 3.6/3.8 Flash prices double 2027-01-01; Gemini 3.1 Flash-Lite may shut down from 2027-05-07. GLM provider variance and 3–4% zero-shot parse failures. => Routes live in a table and are promoted only after a passing eval run; monthly evals cost about $5. Few-shot prompts plus a strict schema, a repair retry and a fallback model. Provider pins with an fp8/bf16 floor and require_parameters. Escalation is chosen by eval (Haiku 5.5 high is the budget default), and Gemini 3.x Flash stays out of the hot path.
+  - Gemini models may not be available in a Vertex AI EU region for person extraction, or EU pricing may differ. => Verify in Phase 0. Fallbacks: Mistral Small 3.2 on Mistral EU (not for mk), or GLM on an EU-hosted pinned provider if one exists. Name-bearing prompts are never routed to US or China hosts. The cost impact is under $5 per 1k qualified orgs.
+  - PII leaks into US-hosted org-level LLM calls because masking misses names in running text. => Kontakt and team pages are excluded from bundles; regex plus gazetteer masking is measured on a 200-snippet test set, and CLASSLA-Stanza NER switches on below 95% recall. ZDR and data_collection=deny are set, there is no Batch, and logs are scrubbed.
+  - Low verified-email yield: 80% of HR association emails are free-mail, about 47.5% of RS firms have no own domain, 15–30% of domains are catch-all, and published_only lowers A-tier yield. => The A1–D tier ladder with honest per-tier reporting; the B1 named-salutation role-mailbox lever; B2 for generic free-mail; phone, form and inbox as first-class channels. Pattern guessing and finders are unlocked per country after counsel. Registry names give near-complete T1 coverage for HR schools and NGOs.
+  - Lead targets exceed small universes (RS malls about 185–300, ME museums about 47). => Feasibility block in S0 and after the probe; lead_unit=person; ranked, costed expansions; an exhausted stop with a shortfall report instead of lowering thresholds; R1 recall mode.
+  - Stale registry decision-makers and RS public heads missing from APR. => Staleness rule (more than 8 years old, or a conflict with the website, requires confirmation); last_confirmed is stored; godišnji plan PDFs and ministry lists as sources; Phase-0 measurement of APR coverage; re-confirmation before Phase-4 sequences.
+  - Entity-resolution errors from recurring institution names, Cyrillic/Latin twins, and chains or branches. => Registry IDs as golden keys; no merge on name alone; municipality blocking; a link graph for social matches; transliterated content-hash dedupe; parent_org modelling; QA sampling.
+  - The 30-day TTL creates friction: users who do not contact leads in time cause purges and paid re-enrichment. => just_in_time mode throttles person enrichment to the declared weekly outreach capacity. Org-level verdicts persist, so re-enrichment costs only about $0.004–0.009 per org. contact_by dates appear on exports, and the console's TTL queue warns before purge.
+  - Social-stage cost overrun, since FB is the largest variable line. => Gating thresholds and a per-campaign social cap; one platform at a time with short-circuiting; ScrapeCreators cache_max_age and the Business pack at scale; hosted events and R1 as capped levers; an anomaly guard pauses the stage when actual/estimated cost exceeds 1.3.
+  - LinkedIn and Meta ToS exposure and litigation precedent. => X-ray URLs only; the cookie-less actor is off by default and needs written sign-off; our own accounts are never automated; the official IG Business Discovery API where possible; vendors carry the logged-out scraping; minimal stored data.
+  - Government hosts geo-block, use CAPTCHAs or serve broken TLS (gov.me, geosrbija, APR, IRMS). => A regional egress VPS used only for those hosts; a shipped intermediate CA bundle; backoff retries and canaries; CAPTCHA registers are never automated (use the website, the Gazette or Topograph).
+  - Supabase connection and LISTEN/NOTIFY limits, and database bloat. => Session-mode pooler or direct IPv6 connections with small pools; batch jobs (about 20k jobs/month); page text in Storage with 90-day purges; compute upsized only when metrics demand it.
+  - Small team: bus factor and ops load. => One language, one database, one VM until 50k; all state visible in SQL; runbooks per alert; canaries instead of manual checks; no Kubernetes, Redis or Temporal; adapters of 100–200 lines each; LightGBM, NER and second-opinion models only when data shows they are needed.
+
+== DECISIONS
+  - Base the design on the cost-first Pay-Late Funnel (its funnel, cost discipline and phasing) running on the mvp-operability chassis (gateway, ops kit, compliance mechanics), with the yield-first proposal's contact tiers and yield levers grafted in as metered toggles. => The cost judge preferred P1 for its reproducible cost math and realistic phasing. The yield/compliance judge preferred P3 for its operability and lawful lead counting. Their runtimes are nearly identical, so the merge loses nothing. P2 supplies the yield ideas, gated so that they do not raise cost 5×. | rejected: P2 as the base: about 5× the cost and too much scope for 1–2 engineers. P3 unchanged: unrealistic timeline, an underpriced social stage and conservative yield. P1 unchanged: US-hosted person LLM calls, no in-flight term, and counting of leads that cannot be sent.
+  - Supabase Postgres in eu-central-1 is the system of record, the job queue (Procrastinate), the cost ledger, the budget authority and the routing config. Workers run on one Hetzner DE VM (a second one at 50k/month). => Enqueue is transactional with the state change, so nothing is lost or duplicated. There is no extra infrastructure, every org, call and dollar can be queried in SQL, and personal data stays in the EU. About 20k batched jobs a month is well within Procrastinate's range. | rejected: Temporal: needs a cluster or Cloud, for short idempotent jobs. Prefect/Airflow: DAG-oriented, and would duplicate per-org state. Celery + Redis: a broker to run and no transactional enqueue. Apify as orchestrator: lock-in and markup. pgmq: retries, cron and locks would have to be rebuilt.
+  - A single provider gateway: route chain, then cache, then an atomic hierarchical budget reservation, then a rate-limit slot, then validation, then cost settlement. Plus Apify maxTotalChargeUsd, external run IDs persisted before polling, nightly reconciliation, circuit breakers, daily canaries and a kill switch. => Scraper breakage and cost runaway are the main operational risks. With every paid call reserved and settled, a restart never pays twice and a bad adapter degrades one stage instead of stopping the pipeline. | rejected: P1's post-hoc budget guard: it can overspend between checks. Per-adapter ad-hoc limits: no global view.
+  - Registries first for the universe; DataForSEO Business Listings as the backbone for private venues; Overture, OSM and Wikidata as joins only. => Registries are free, carry IDs and bring free decision-makers (HR Osobe, MZO principals). DataForSEO costs about $0.48 per 1k useful listings with no grid tiling and gives Google-grade coverage, so discovery is under 5% of cost. | rejected: Google Places API: its ToS forbids storing data and it caps at 60 results. Apify compass as primary: 6–8× the cost. Overture as the primary list: junk, duplicates and weak CEE coverage.
+  - Crawl once with self-hosted Crawlee for Python (HTTP first, then local Playwright, then Cloudflare Browser Run, then Jina). Pages are cached 60–90 days and reused across conditions and campaigns. => Variable cost is about $0.05 per 1k scanned plus a fixed VM. New conditions re-run on stored text for about $0.3–0.5 per 1k orgs, with no re-crawl. | rejected: Firecrawl or Apify Website Content Crawler: 3–10× the cost. Re-crawling per campaign.
+  - Org-level qualification runs on GLM-5.3-Flash, sync only, with ZDR and pinned non-China fp8 providers, on masked snippets. Escalation is chosen by eval among Haiku 5.5 high, GLM reasoning=high and Gemini 3.6 Flash, budgeted at Haiku. Gemini 3.1 Flash-Lite is the schema and vision fallback. => GLM has the best cheap EuroEval ranks for sr/hr/sl/sq. LLM spend is about 11% of cost, so accuracy and compliance outweigh token price. Haiku 5.5 high scores about the same as Gemini 3.8 Flash at about 1/15 of its 2027 price. | rejected: OpenRouter Batch: US-only and no ZDR, for about $10/month of savings. Gemini 3.8 Flash in the hot path: price doubles, and EU availability is unverified. GPT-5-nano: leaves OpenRouter. DeepSeek on default routing: goes to Baidu (China).
+  - Every name-bearing LLM call (people extraction, employer matching, PDF people, later drafts) goes only to EU endpoints (Vertex AI EU Gemini 3.1 Flash-Lite, then Mistral Small 3.2 EU, then Gemini 3.6 Flash EU), for every country. => This sidesteps Serbia's stale US adequacy entry, Montenegro's transfer-approval rule and multi-hop US processor chains. It costs about $3.7 per 1k qualified orgs. | rejected: P1's US-hosted GLM for persons under DPF/SCCs. OpenRouter EU in-region routing: Business plan only, its 'EU' includes the UK and Switzerland, and metadata still goes to the US.
+  - email_discovery_mode is a policy field, published_only in HR, SI, RS and ME (and for named addresses in XK) at launch. Pattern guessing and finders are unlocked per country only after counsel. RS emails are verified only when unlocked or exported. => This stops paying to create and verify personal data that can never be lawfully used. The HR B1 lever (role mailbox plus named salutation) recovers most of the yield. | rejected: Guess-and-verify everywhere (P1). XK pattern_allowed (P3), which conflicts with Art. 73's public-source basis.
+  - Persons are enriched just in time, with a 30-day TTL for persons never contacted. Registry person dumps stay in a transient staging table. Person rows are created only for qualified orgs and are not reused across campaigns after their TTL. => This meets the GDPR Art. 14(3)(a) one-month limit and minimisation, while org-level verdicts, the cheap part to rebuild, persist indefinitely. | rejected: 9-month retention of persons never contacted (P1/P2). Pre-joining all 126k HR Osobe into person rows at universe build (P2).
+  - A contact-tier ladder A1/A2/B1/B2/C/D with per-country min_contact_tier and count_rule (sendable_now | data_complete). The headline counts only A1/A2/B1, and cost per lead is reported per tier. => The user asked for a named DM plus a verified email. RS call-ready leads and ME org-level leads must not inflate lead counts or deflate cost per lead. | rejected: P1's single c=50% that included unsendable emails. P2's 70% 'contactable' that included tiers C and D.
+  - Yield levers are metered toggles with triggers and caps: false-negative rescue (on for social-first classes), scrapegeist hosted events (p_qual ≥0.6 with both platforms inconclusive), R1 reverse FB events (q <8%, recall mode or seasonal; $40 cap), precision-mode second opinion, finder, LinkedIn by-name. => These levers move yield in small universes, but their value is unmeasured. Metering them lets the measured marginal cost per lead decide. | rejected: P2's always-on levers (about 5× cost). P1's cost-only break-even for reverse events, which ignores its recall value.
+  - Lead-target planner: a 300-org stratified probe, a 60-org user calibration set, a release formula with an in-flight term, a 70%-terminal release gate, Thompson sampling 90/10, five stop rules, and seasonal recheck_at for UNCERTAIN orgs. => This prevents overshoot from latency in crawl, social and enrichment, catches rubric errors before scaling, and recovers scarce orgs at seasonal peaks. | rejected: P1's controller without an in-flight term. A fixed scan volume per campaign.
+  - SERP order: Apify scraperlink first (runs on existing Apify credit, $0.50/1k, limit=10), then the DataForSEO standard queue ($0.60/1k, non-expiring), with Serper's 2.5k free queries for real-time calls only. => This is the cheapest non-expiring path, and the Apify Starter credit absorbs it at the 10k tier. | rejected: Serper packs as primary (credits expire after 6 months). Brave (no storage rights). Google CSE (closing).
+  - Next.js is the operations console from Phase 2: thin, reading RLS views, mutating via FastAPI, and self-hosted on the VM. Phases 0–1 use the CLI and Google Sheets. Retool/Appsmith is the fallback. => Pipeline quality is the early bottleneck. A thin console keeps vendor keys and policy logic in Python, and becomes necessary once non-engineers review specs, QA leads and work the RS/ME manual task queues. | rejected: Next.js in Phase 1 (P2): delays leads. Vercel hosting: Hobby forbids commercial use, and it adds another US processor. No UI at all: the manual RS/ME queues need one.
+  - Serbia launches as data_complete (call-ready plus held verified email), Montenegro as org-level only, and automated email starts in Croatia. => Hard legal constraints (RS ECA Art. 148 vs Advertising Act 63(5); ME Electronic Trade Law consent and the old data law until 19 Mar 2027). | rejected: Cold-emailing RS on the Advertising Act carve-out alone, without a counsel memo.
+  - Timeline: about 19 weeks to CRM for 1–2 engineers (3 + 4 + 5 + 2 + 5 weeks), with first sendable HR leads at about week 7. => Phase 0 needs time to measure coverage and rates and to label 600 orgs plus 300 person pages before the cost model can be trusted. | rejected: P3's 10-week plan, which judges found not credible.
+
+== OPENQ
+  - What do you sell to these organisations? The answer sets the personas (e.g. muzejski pedagog vs director), the LIA wording, the recency window and the outreach copy.
+  - Which two pilot campaigns should come first (country × ICP × condition × personas × lead target)? What is a qualified lead worth to you (to set max_cpl and the budget caps)?
+  - Lead definition: does '500 leads' mean 500 orgs or 500 named people (up to 2–3 personas per org)? Does a named head plus a verified org mailbox (tier B1, sent 'n/r Ime Prezime') count? And for NGOs and clubs, does a named representative plus the org's published generic free-mail (B2) count?
+  - Evidence standard: dated activity within the last 12 months only (tier A), or also declared programmes from registry goals or 'about us' pages (tier B)? Which recency window?
+  - Which legal entity is the controller and sender, and where is it established? This decides the GDPR Art. 27 / RS / BA / AL representative duties and which counsel memos are needed.
+  - Will you fund the narrow Serbian counsel memo (≈ €1.5–3k) and the Croatian named-address check (≈ €1k)? Until then, are RS leads delivered as call-ready plus held verified email acceptable? Do you have people to phone Serbian orgs?
+  - Montenegro: are org-level leads only acceptable until counsel or 19 Mar 2027? Should we ask ME counsel now whether named-person phone outreach is allowed earlier?
+  - Outreach timing: can you contact or notify delivered persons within 30 days (GDPR Art. 14 window)? What weekly outreach capacity should just-in-time enrichment use per country?
+  - Platform risk appetite: is vendor-based FB/IG scraping (Apify, ScrapeCreators) acceptable? It is required for website-less NGOs and clubs. Should LinkedIn stay X-ray plus manual only, or do you accept the cookie-less by-name actor as an opt-in?
+  - Who can label eval data and review templates as native speakers (hr, sr, cnr)? About 30–60 hours one-off, plus about 1 h of QA per campaign.
+  - Do you have a frontend developer for the Phase-2 Next.js console, or should we use Retool/Appsmith on the same views?
+  - Phase 4: integrate an existing sequencer or CRM (Smartlead, Instantly, lemlist, HubSpot, Pipedrive), or build in-house? Do you already own warmed sending domains?
+  - Accounts: which Apify plan and credits do you have today? Is OpenRouter on credits or BYOK? Do you have, or can you create, a Google Cloud project for Vertex AI in an EU region?
+  - Monthly spend ceiling, and the shortfall behaviour you prefer: stop and report, or auto-enable levers within caps?
+  - Do you have any relationship with Entrio or other ticketing platforms that could support a data partnership covering HR/BA/SI/RS/ME?

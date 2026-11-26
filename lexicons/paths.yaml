@@ -1,0 +1,159 @@
+# URL-path / anchor-text hints for page selection (S5: homepage + top-scored sitemap/anchor URLs).
+# Source: docs/research/02-balkans-recommendations.txt section B [URL PATH HINTS] and
+# 03-architecture-synthesis.txt S5 page selection.
+#
+# Matching (bizhack.lexicon.pages): the URL path is percent-decoded (Cyrillic slugs such as
+# /%D0%BD%D0%B0%D1%81%D1%82%D0%B0%D0%BD%D0%B8/ -> /настани/), separators (- _ . / + ~) become spaces
+# and the result is normalised like all lexicon text (Cyrillic -> Latin, diacritics folded, đ -> dj|d).
+# Terms match at a word start with a free suffix (keys < 4 chars are whole-word: 'tim', 'o nas');
+# multi-word terms also match glued ('o-nama' hits /onama/). Anchor text is matched the same way.
+# Score = sum of matched category weights (each category once) - depth_penalty per extra path
+# segment + up to recency_weight for a recent sitemap lastmod. Pages scoring <= 0 are never picked.
+version: 1
+description: Path and anchor hints for events, kids programmes, contact and people pages
+depth_penalty: 0.15
+recency_weight: 1.0
+recency_days: 365
+exclude_extensions: [jpg, jpeg, png, gif, webp, svg, ico, bmp, tif, tiff, mp3, mp4, avi, mov, webm, zip, rar, 7z,
+  doc, docx, xls, xlsx, ppt, pptx, odt, ods, pdf, css, js, json, xml, txt, csv]
+
+categories:
+  events:
+    kind: events
+    weight: 3.0
+    description: Event listings, calendars, programmes, workshops
+    terms: [
+      dogadjaji, događaji, dogadaji, događaj, događanja, dogadjanja, dogadanja, dešavanja, desavanja,
+      najave, najava, kalendar, program, programi, repertoar, radionice, radionica, aktivnosti,
+      manifestacije, festival, edukacija, pedagoška služba, pedagoska-sluzba, muzejska pedagogija,
+      muzejska-pedagogija,
+      # sl
+      dogodki, napovednik, prireditve, koledar, delavnice,
+      # mk (Cyrillic slugs arrive percent-encoded) and informal Latin
+      настани, програма, работилници, nastani, rabotilnici,
+      # sq
+      aktivitete, ngjarje, evente, programi, punetori,
+      # en
+      events, event, calendar, whats-on, workshops, agenda,
+      # bg (Cyrillic WordPress slugs arrive percent-encoded; Streamlined and informal Latin slugs)
+      събития, sabitiya, sabitia, subitiya, sybitiya, афиш, afish, образователни-програми,
+      obrazovatelni-programi, edu-center, музейна-педагогика, muzeyna-pedagogika, rabotilnitsi, занимания,
+      zanimania, zanimaniya, школи, shkoli, кръжоци, kruzhotsi, клубове, klubove, състави, sastavi,
+      hudozhestveni-sastavi, дейности, deynosti, проекти, proekti, занимания-по-интереси,
+      извънкласни-дейности, празници, praznitsi, анимация, animatsia,
+      # el (Greeklish slugs dominate; Greek WordPress slugs are percent-encoded)
+      εκδηλώσεις, ekdiloseis, ekdilwseis, ekdhlwseis, δράσεις, draseis, δραστηριότητες, drastiriotites,
+      programma, programmata, εκπαιδευτικά-προγράμματα, ekpaideftika-programmata, ekpaideutika-programmata,
+      ekpaideusi, atzenta, imerologio, ημερολόγιο, happenings,
+      # ro / hu
+      evenimente, eveniment, agenda-culturala, programul-lunii, activitati, ateliere, atelier, educatie,
+      educatie-muzeala, programe-educationale, lectii-muzeale, proiecte, proiecte-educative, tabere, tabara,
+      scoala-de-vara, after-school, petreceri, zile-de-nastere, programok, esemenyek, rendezvenyek,
+      foglalkozasok,
+      # sl / sq / mk extras
+      dogodek, dogajanje, ustvarjalnice, kalendari, aktivitetet, работилница, активности,
+    ]
+  kids:
+    kind: events
+    weight: 3.0
+    description: Kids / family programmes
+    terms: [
+      za-decu, za-djecu, deca, djeca, decji-program, djecji-program, dečji program, rodjendani, rodendani,
+      rođendani, igraonica, porodica, obitelj,
+      otroci, za-otroke, pocitnisko-varstvo, pravljicne-ure,
+      деца, за-деца, za-deca,
+      femije, per-femije,
+      kids, family, children,
+      # bg
+      za-detsa, detsa, за-родители, za-roditeli, детски-програми, detski-programi, kids-club,
+      # el
+      παιδιά, paidia, gia-paidia, για-παιδιά, paidiko, paidika, paidiki-vivliothiki, paidiko-tmima,
+      οικογένειες, oikogeneies, mini-club, kdap, κδαπ, kataskinosi, summer-camp, party, genethlia,
+      paidotopos, akadimies, tmimata-ypodomis,
+      # ro / hu
+      copii, pentru-copii, activitati-pentru-copii, junior, familie, loc-de-joaca, gyerekeknek,
+      # sq / sl
+      te-vegjlit, familje, druzine, za-druzine,
+    ]
+  contact:
+    kind: contact
+    weight: 2.5
+    description: Contact pages (emails, phones, role mailboxes)
+    terms: [
+      kontakt, kontakti, kontaktirajte, contact, impressum, контакт, контакти, kontaktoni, na-kontaktirajte,
+      свържете-се-с-нас, svarzhete-se-s-nas, epikoinonia, epikoinwnia, επικοινωνία, tilefona, τηλέφωνα,
+      date-de-contact, kapcsolat,
+    ]
+  people:
+    kind: team
+    weight: 2.0
+    description: Management / staff pages (decision-makers for S9)
+    terms: [
+      uprava, tim, team, our-team, naš tim, zaposleni, rukovodstvo, osoblje, djelatnici, ustroj, kolektiv,
+      menadzment, management, vodstvo, staff, stafi, управа, запослени, руководство,
+      # bg
+      екип, ekip, ръководство, rakovodstvo, структура, struktura, управление, upravlenie, администрация,
+      administratsia, настоятелство, nastoyatelstvo, управителен-съвет, upravitelen-savet,
+      педагогически-персонал, учители, uchiteli,
+      # el
+      διοίκηση, dioikisi, dioikhsh, διοικητικό-συμβούλιο, dioikitiko-symvoulio, οργανόγραμμα, organogramma,
+      η-ομάδα-μας, i-omada-mas, omada, προσωπικό, prosopiko, συνεργάτες, synergates, diefthynsi,
+      o-dimarxos, o-dimarchos, dimarxos, dimarchos, δήμαρχος, αντιδήμαρχοι, antidimarxoi, antidimarchoi,
+      dimotiko-symvoulio, νομικά-πρόσωπα, nomika-prosopa,
+      # ro / hu (Law 544/2001 transparency pages carry the director's name)
+      echipa, echipa-noastra, conducere, conducerea, organigrama, structura-organizatorica, personal,
+      cadre-didactice, consiliul-de-administratie, consiliul-director, informatii-de-interes-public,
+      informatii-publice, legea-544, declaratii-de-avere, munkatarsak, vezetoseg,
+      # sq / sl / mk
+      drejtoria, menaxhimi, nasa-ekipa, svet-zavoda, вработени,
+    ]
+  about:
+    kind: about
+    weight: 1.5
+    description: About pages (often name the director / ravnatelj)
+    terms: [
+      o-nama, o-nas, about, about-us, o-skoli, o-školi, o-vrticu, o-vrtiću, o-muzeju, o-biblioteci,
+      o-knjiznici, o-knjižnici, o-centru, o-udruzi, o-udruzenju, о-нама, за-нас, za-nas, rreth-nesh,
+      istorijat, povijest,
+      кои-сме-ние, koi-sme-nie, история, istoriya, i-etaireia, etaireia, ποιοι-είμαστε, poioi-eimaste,
+      sxetika, schetika, sxetika-me-emas, ταυτότητα, taftotita, istoria, to-mouseio, o-syllogos, o-dimos,
+      despre, despre-noi, cine-suntem, istoric, prezentare, rolunk, kush-jemi, historiku, predstavitev,
+      zgodovina,
+    ]
+  news:
+    kind: events
+    weight: 1.0
+    description: News feeds; may announce events but are noisy
+    terms: [
+      novosti, vijesti, vesti, aktuelnosti, aktuelno, aktualno, obavijesti, obavestenja, obaveštenja, objave,
+      news, blog, novice, lajme, вести, вијести, новости,
+      новини, novini, νέα, nea, ανακοινώσεις, anakoinoseis, enimerosi, deltia-typou, noutati, stiri,
+      anunturi, comunicate, hirek, njoftime, obvestila, соопштенија,
+    ]
+  low_value:
+    kind: other
+    weight: -1.0
+    description: Galleries and archives (little text); kept low, never preferred over the above
+    terms: [
+      galerija, galerije, fotogalerija, foto, fotografije, video, videogalerija, gallery, photos, photo,
+      media, mediji, arhiva, archive, галерија, фото,
+      galerie, fotografii, φωτογραφίες, fotografies, снимки, snimki, galeria, kepek,
+    ]
+  junk:
+    kind: other
+    weight: -3.0
+    description: Never useful for qualification or people
+    terms: [
+      login, wp-login, wp-admin, cart, korpa, kosarica, košarica, checkout, privacy, politika-privatnosti,
+      privatnost, zastita-podataka, zaštita podataka, kolacici, kolačići, cookies, cookie,
+      uslovi-koriscenja, uvjeti-koristenja, terms, tag, tags, author, feed, rss, search, pretraga,
+      javne-nabavke, javna-nabava, nabavke,
+      # bg (on every public body)
+      профил-на-купувача, profil-na-kupuvacha, обществени-поръчки, obshtestveni-porachki,
+      достъп-до-информация, dostap-do-informatsia, zdoi, нормативна-уредба, normativna-uredba,
+      декларации, deklaratsii, кариери, бюджет, byudzhet, меню,
+      # el / ro / sq / sl / mk
+      diagonismoi, prokirixeis, oroi-xrisis, oroi-chrisis, politiki-aporritou, prosvasimotita,
+      achizitii-publice, achizitii, politica-de-confidentialitate, termeni-si-conditii, gdpr, prokurime,
+      javna-narocila, piskotki, јавни-набавки,
+    ]

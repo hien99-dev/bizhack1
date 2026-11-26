@@ -1,0 +1,23 @@
+{
+ "data": {
+  "id": "kaixRunFixture01",
+  "status": "SUCCEEDED",
+  "defaultDatasetId": "kaixDatasetFixture01",
+  "usageTotalUsd": 0.0003008919085595343,
+  "chargedEventCounts": {
+   "apify-default-dataset-item": 0,
+   "place-photo": 0,
+   "apify-actor-start": 1
+  },
+  "options": {
+   "memoryMbytes": 1024,
+   "timeoutSecs": 600,
+   "maxTotalChargeUsd": 0.05,
+   "maxItems": 625
+  },
+  "stats": {
+   "runTimeSecs": 7.386,
+   "computeUnits": 0.0006627777777777778
+  }
+ }
+}

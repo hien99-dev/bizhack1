@@ -1,0 +1,80 @@
+/*
+ * Chart-scoped tokens — the data-viz reference palette (dataviz skill, references/palette.md),
+ * applied only inside `.viz-root` (every ChartCard). Series hexes are the documented light/dark
+ * steps, unchanged. Surfaces, ink and gridlines come from the app's neutral design system, and
+ * the series were re-validated against those surfaces (#ffffff light card, #131313 dark card):
+ *
+ *   node validate_palette.js "<slots 1-8>" --mode light --surface "#ffffff"   -> PASS (contrast WARN on 3-5)
+ *   node validate_palette.js "<slots 1-8>" --mode dark  --surface "#131313"   -> PASS
+ *   node validate_palette.js "<slots 1-3>" --pairs all  (both modes)          -> PASS (light slot 3 contrast WARN)
+ *
+ * Contrast WARNs are relieved by the table view every ChartCard ships, plus legends, direct
+ * labels and tooltips. See components/charts/palette.ts for which chart uses which slots.
+ */
+
+.viz-root {
+  /* Chrome: the card is the chart surface; text always uses text tokens, never series colour. */
+  --viz-surface: var(--card);
+  --viz-ink: var(--foreground);
+  --viz-ink-muted: var(--muted-foreground);
+  --viz-grid: #ebebeb;
+  --viz-baseline: #c4c4c4;
+  --viz-hover: color-mix(in oklch, var(--foreground) 5%, transparent);
+
+  /* Categorical slots, fixed order (palette.md, light). */
+  --viz-series-1: #2a78d6;
+  --viz-series-2: #eb6834;
+  --viz-series-3: #1baf7a;
+  --viz-series-4: #eda100;
+  --viz-series-5: #e87ba4;
+  --viz-series-6: #008300;
+  --viz-series-7: #6250d6;
+  --viz-series-8: #e34948;
+
+  /* Meter track: a lighter step of the fill's own ramp (blue 100 under blue 450). */
+  --viz-track: #cde2fb;
+
+  /* Status (reserved meaning; always shipped with an icon + label). */
+  --viz-status-good: #0ca30c;
+  --viz-status-warning: #fab219;
+  --viz-status-serious: #ec835a;
+  --viz-status-critical: #d03b3b;
+}
+
+.dark .viz-root {
+  --viz-grid: #262626;
+  --viz-baseline: #3a3a3a;
+
+  /* Same eight hues, stepped for the dark surface (palette.md, dark). */
+  --viz-series-1: #3987e5;
+  --viz-series-2: #d95926;
+  --viz-series-3: #199e70;
+  --viz-series-4: #c98500;
+  --viz-series-5: #d55181;
+  --viz-series-6: #0ca30c;
+  --viz-series-7: #9085e9;
+  --viz-series-8: #e66767;
+
+  /* Track recedes toward the dark surface: blue 700 under blue 400. */
+  --viz-track: #0d366b;
+}
+
+/*
+ * Texture backup channel (opt-in): only for forced-colors and print, never by default.
+ * One directional fill at 45° / 135°, applied to series 2 and 3 so all three stack segments stay
+ * distinguishable without hue.
+ */
+@media (forced-colors: active), print {
+  .viz-root [data-viz-texture="45"] {
+    fill: url(#viz-hatch-45);
+  }
+  .viz-root [data-viz-texture="135"] {
+    fill: url(#viz-hatch-135);
+  }
+  .viz-root [data-viz-swatch-texture="45"] {
+    background-image: repeating-linear-gradient(45deg, currentColor 0 1px, transparent 1px 4px);
+  }
+  .viz-root [data-viz-swatch-texture="135"] {
+    background-image: repeating-linear-gradient(135deg, currentColor 0 1px, transparent 1px 4px);
+  }
+}

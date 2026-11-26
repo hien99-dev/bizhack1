@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+node_modules/
+.next/
+.pytest_cache/
+.ruff_cache/
+
+# Real business contact data from pilot runs / console exports: never commit.
+docs/pilot/*.csv
+web/.screenshots/*.csv
+*.leads.csv

@@ -1,0 +1,5 @@
+{"evidence": [
+  {"source_url": "https://igraonica-zeka.rs/", "quote_orig": "Organizujemo dečje rođendane uz animatore, maskote i tortu po izboru.", "quote_en": "We organise children's birthday parties with animators.", "event_date": null}
+ ],
+ "audience": ["children"], "event_types": ["birthday_party"], "last_event_date": null,
+ "rationale": "Hosts birthday parties; unclear whether other activities run.", "verdict": "yes", "confidence": 0.6}

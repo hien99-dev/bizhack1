@@ -1,0 +1,12 @@
+{
+ "data": {
+  "id": "igRunFixture01",
+  "status": "SUCCEEDED",
+  "defaultDatasetId": "igDatasetFixture01",
+  "usageTotalUsd": 0.0026,
+  "chargedEventCounts": {
+   "profile": 1,
+   "about-account": 0
+  }
+ }
+}

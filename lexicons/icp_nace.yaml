@@ -1,0 +1,422 @@
+# ICP -> source selectors starter map (S0 campaign compile seeds from this; a human approves).
+# Source: docs/research/02-balkans-recommendations.txt "ICP TO NACE STARTER MAP" and
+# 03-architecture-synthesis.txt S0 (OSM tags, malls via DataForSEO shopping_mall + name regex).
+#
+# - nace: NACE Rev. 2 class codes. Confirm against the national versions before registry pulls:
+#   RS KD 2010, HR NKD 2007/2025, SI SKD 2008/2025 (HR/SI are moving to NACE 2.1 numbering).
+# - dataforseo_categories / overture_categories are HINTS, not verified IDs: validate DataForSEO
+#   categories with Business Listings Categories Aggregation counts, and Overture values with the
+#   fill-rate query against the pinned release (taxonomy.primary / basic_category) before use.
+# - name_terms: whole-word name patterns (any script; matched on normalised names).
+# - national_codes (additive, BG / GR / RO): per-country activity codes by classification version.
+#   BG KID-2008 -> KID-2025 and GR KAD 2008 -> KAD 2025 follow NACE Rev. 2 -> Rev. 2.1 (GR switched under
+#   ΑΑΔΕ Α.1003/2026 and auto-mapped ~1.9M businesses in March 2026; accept BOTH sets, GEMI records are
+#   mixed; KAD codes extend the class with national sub-codes, so match by prefix). RO CAEN Rev.2 vs
+#   Rev.3 dual coding (museums 9102 vs 9121, libraries 9101 vs 9111; 9111 meant employers' organisations
+#   in versions 0/1), so key on (code, version). The 90.x / 91.x Rev. 2.1 codes are medium confidence.
+version: 1
+description: Starter ICP map for Balkan kids/family-event campaigns
+nace_revision: "2"
+
+icps:
+  kindergarten:
+    label: Kindergartens / pre-primary education (predškolske ustanove, dječji vrtići)
+    icp_class: mixed
+    nace: ["85.10"]
+    osm_tags: [amenity=kindergarten]
+    dataforseo_categories: [kindergarten, preschool, day_care_center]
+    overture_categories: [preschool, kindergarten, child_care_and_day_care]
+    name_terms: [vrtić, dječji vrtić, dečji vrtić, predškolska ustanova, вртић, предшколска установа, vrtec,
+      детска градина, ДГ, ЦДГ, ОДЗ, νηπιαγωγείο, βρεφονηπιακός σταθμός, παιδικός σταθμός, grădiniță, grădinița, GPP, GPN, creșă, óvoda, детска градинка, kopsht, kopshti]
+    notes: RS universe = APR KD 85.10 + POI layers; HR = MZO kindergarten list; private ones via DataForSEO/OSM.
+    national_codes:
+      BG:
+        scheme: KID
+        versions: {kid2008: ["85.10"], kid2025: ["85.10"]}
+        notes: >-
+          Municipal ДГ are budget bodies in BULSTAT, not the Commercial Register; most of the 249 'детска градина' register hits are parent-board NPOs and private ООД.
+      GR:
+        scheme: KAD
+        versions: {kad2008: ["85.10", "88.91"], kad2025: ["85.10", "88.91"]}
+        notes: >-
+          88.91 = βρεφονηπιακοί / παιδικοί σταθμοί (ΚΑΔ sub-codes 88.91.x: match by prefix, exact codes from GEMI /metadata/activities). Public νηπιαγωγεία come from mm.sch.gr, not GEMI.
+      RO:
+        scheme: CAEN
+        versions: {rev2: ["8510", "8891"], rev3: ["8510", "8891"]}
+        notes: >-
+          8510 moved from section P to Q in Rev.3; 8891 = creșe (child day-care). Public units come from SIIIR (7,761 kindergarten units; AR units roll up to their PJ).
+
+  primary_school:
+    label: Primary schools (osnovne škole)
+    icp_class: public
+    nace: ["85.20"]
+    osm_tags: [amenity=school]
+    dataforseo_categories: [primary_school, elementary_school]
+    overture_categories: [elementary_school, school]
+    name_terms: [osnovna škola, OŠ, основна школа, ОШ, OOU, ООУ, osnovna šola,
+      основно училище, ОУ, начално училище, НУ, обединено училище, ОбУ, средно училище, СУ, δημοτικό σχολείο, școala gimnazială, școala primară, școala, általános iskola, shkolla, основно училиште]
+    notes: HR MZO list (926 schools, keep them separate in ER); OSM isced:level=1 where tagged.
+    national_codes:
+      BG:
+        scheme: KID
+        versions: {kid2008: ["85.20"], kid2025: ["85.20"]}
+        notes: >-
+          Schools are BULSTAT budget bodies keyed by NEISPUO code (info-{code}@edu.mon.bg).
+      GR:
+        scheme: KAD
+        versions: {kad2008: ["85.20"], kad2025: ["85.20"]}
+        notes: >-
+          Public schools come from mm.sch.gr; ΚΑΔ only matters for private schools in GEMI.
+      RO:
+        scheme: CAEN
+        versions: {rev2: ["8520"], rev3: ["8520"]}
+        notes: >-
+          Public schools come from SIIIR (Rețea școlară), which carries the CIF (PJ only) but no CAEN.
+
+  secondary_school:
+    label: General secondary schools (gimnazije, srednje škole)
+    icp_class: public
+    nace: ["85.31"]
+    osm_tags: [amenity=school]
+    dataforseo_categories: [high_school, secondary_school]
+    overture_categories: [high_school, school]
+    name_terms: [gimnazija, гимназија, srednja škola, средња школа, srednja šola,
+      гимназия, профилирана гимназия, професионална гимназия, ПГ, ПМГ, ЕГ, средно училище, СУ, γυμνάσιο, λύκειο, ΓΕΛ, ΕΠΑΛ, liceul, liceu, colegiul național, gimnázium, gjimnaz]
+    notes: OSM isced:level=2/3 where tagged.
+    national_codes:
+      BG:
+        scheme: KID
+        versions: {kid2008: ["85.31"], kid2025: ["85.31"]}
+        notes: >-
+          BG СУ (средно училище) covers grades 1-12, so СУ appear in both school ICPs.
+      GR:
+        scheme: KAD
+        versions: {kad2008: ["85.31"], kad2025: ["85.31"]}
+        notes: >-
+          ΓΥΜΝΑΣΙΟ / ΓΕΝΙΚΟ ΛΥΚΕΙΟ from mm.sch.gr.
+      RO:
+        scheme: CAEN
+        versions: {rev2: ["8531"], rev3: ["8531"]}
+        notes: >-
+          Use 'Denumire lunga unitate'; never expand 'LT' (Teoretic vs Tehnologic).
+
+  library:
+    label: Libraries (narodne/gradske knjižnice i biblioteke)
+    icp_class: public
+    nace: ["91.01"]
+    osm_tags: [amenity=library]
+    dataforseo_categories: [library, public_library]
+    overture_categories: [library]
+    name_terms: [knjižnica, biblioteka, библиотека, knjižnica i čitaonica, narodna biblioteka,
+      библиотека, регионална библиотека, βιβλιοθήκη, δημοτική βιβλιοθήκη, biblioteca, biblioteca județeană, biblioteca comunală, könyvtár, bibliotekë]
+    national_codes:
+      BG:
+        scheme: KID
+        versions: {kid2008: ["91.01"], kid2025: ["91.11"]}
+        notes: >-
+          Most public libraries sit inside chitalishta (legal form НЧ), plus 27 regional libraries.
+      GR:
+        scheme: KAD
+        versions: {kad2008: ["91.01"], kad2025: ["91.11"]}
+        notes: >-
+          NACE 2.1 split 91.01 into 91.11 libraries / 91.12 archives; accept both code sets (GEMI records are mixed after the March 2026 auto-mapping).
+      RO:
+        scheme: CAEN
+        versions: {rev2: ["9101"], rev3: ["9111"]}
+        notes: >-
+          9111 meant 'organizații economice și patronale' in CAEN versions 0/1 and libraries only in Rev.3: always key on (code, version). CASIDRo lists 4,167 libraries.
+
+  museum:
+    label: Museums and galleries
+    icp_class: public
+    nace: ["91.02"]
+    osm_tags: [tourism=museum]
+    dataforseo_categories: [museum, art_museum, history_museum, childrens_museum]
+    overture_categories: [museum, art_museum, history_museum, childrens_museum]
+    name_terms: [muzej, музеј, galerija, галерија, muzej grada,
+      музей, исторически музей, художествена галерия, μουσείο, πινακοθήκη, muzeul, muzeu, múzeum, muze]
+    notes: HR museum register (upisnik.mdc.hr); RS Ministry of Culture datasets.
+    national_codes:
+      BG:
+        scheme: KID
+        versions: {kid2008: ["91.02"], kid2025: ["91.21"]}
+        notes: >-
+          Ministry of Culture 'Регистър на музеите 2025': 176 institutions (480 rows incl. branches).
+      GR:
+        scheme: KAD
+        versions: {kad2008: ["91.02"], kad2025: ["91.21"]}
+        notes: >-
+          91.0x restructured under NACE 2.1 (91.21 museums); exact KAD 2025 codes medium confidence.
+      RO:
+        scheme: CAEN
+        versions: {rev2: ["9102"], rev3: ["9121"]}
+        notes: >-
+          INP/cIMeC 'Muzeele din România' (1,117). MF financials mix 9102 and 9121 without a version flag.
+
+  cultural_centre:
+    label: Cultural centres, houses of culture, arts facilities
+    icp_class: public
+    nace: ["90.04"]
+    osm_tags: [amenity=arts_centre, amenity=community_centre, amenity=theatre]
+    dataforseo_categories: [cultural_center, community_center, performing_arts_theater]
+    overture_categories: [cultural_center, community_center, theatre]
+    name_terms: [dom kulture, kulturni centar, centar za kulturu, дом културе, културни центар, центар за културу,
+      pučko otvoreno učilište, kulturni dom,
+      читалище, народно читалище, НЧ, дом на културата, културен център, πολιτιστικό κέντρο, πνευματικό κέντρο, casa de cultură, centrul cultural, căminul cultural, cămin cultural, művelődési ház, qendra kulturore, pallati i kulturës]
+    national_codes:
+      BG:
+        scheme: KID
+        versions: {kid2008: ["90.04"], kid2025: ["90.31"]}
+        notes: >-
+          Chitalishta are NPOs (legal form НЧ, legalForm=27) usually coded 94.99 or 90.04: seed them from karta.narodnichitalishta.bg (3,597), not from activity codes.
+      GR:
+        scheme: KAD
+        versions: {kad2008: ["90.04"], kad2025: ["90.31"]}
+        notes: >-
+          NACE 2.1: 90.31 operation of arts facilities and sites. Municipal culture ΝΠΔΔ come from Diavgeia.
+      RO:
+        scheme: CAEN
+        versions: {rev2: ["9004"], rev3: ["9031"]}
+        notes: >-
+          Cămine culturale are mostly town-hall departments without their own CIF; case de cultură / centre culturale have one (MF taxpayer file).
+
+  sports_facility:
+    label: Sports facilities (halls, pools, rinks)
+    icp_class: mixed
+    nace: ["93.11"]
+    osm_tags: [leisure=sports_centre, leisure=sports_hall, leisure=swimming_pool, leisure=ice_rink, leisure=stadium]
+    dataforseo_categories: [sports_complex, swimming_pool, ice_skating_rink, stadium]
+    overture_categories: [sports_and_recreation_venue, swimming_pool, stadium_arena]
+    name_terms: [sportski centar, sportska dvorana, bazen, спортски центар,
+      спортен комплекс, спортна зала, плувен басейн, αθλητικό κέντρο, κολυμβητήριο, bază sportivă, complex sportiv, sală de sport, bazin de înot, sportcsarnok]
+    national_codes:
+      BG:
+        scheme: KID
+        versions: {kid2008: ["93.11"], kid2025: ["93.11"]}
+      GR:
+        scheme: KAD
+        versions: {kad2008: ["93.11"], kad2025: ["93.11"]}
+      RO:
+        scheme: CAEN
+        versions: {rev2: ["9311"], rev3: ["9311"]}
+
+  sports_club:
+    label: Sports clubs
+    icp_class: ngo_club
+    nace: ["93.12"]
+    osm_tags: [club=sport]
+    dataforseo_categories: [sports_club, soccer_club, basketball_club, martial_arts_school]
+    overture_categories: [sports_club_and_league]
+    name_terms: [sportski klub, fudbalski klub, nogometni klub, košarkaški klub, plivački klub, спортски клуб, FK, NK, KK,
+      спортен клуб, футболен клуб, СК, ФК, ПФК, БК, ВК, αθλητικός σύλλογος, ποδοσφαιρικός σύλλογος, ΑΣ, ΑΟ, clubul sportiv, club sportiv, CS, CSM, CSS, ACS, sportegyesület, klubi sportiv]
+    notes: HR Registar udruga area codes 12.x (sport); RS APR /ngo areas. Mostly FB/IG-only.
+    national_codes:
+      BG:
+        scheme: KID
+        versions: {kid2008: ["93.12"], kid2025: ["93.12"]}
+        notes: >-
+          Sports-ministry register (registers.mpes.government.bg, 4,503 clubs) gives the representative.
+      GR:
+        scheme: KAD
+        versions: {kad2008: ["93.12"], kad2025: ["93.12"]}
+      RO:
+        scheme: CAEN
+        versions: {rev2: ["9312"], rev3: ["9312"]}
+        notes: >-
+          NGO clubs file MF financials with CAENO 9312 (4,854) or 9319 (3,889); only 1,136 clubs are companies.
+
+  amusement_park:
+    label: Amusement and theme parks
+    icp_class: private
+    nace: ["93.21"]
+    osm_tags: [tourism=theme_park, leisure=water_park]
+    dataforseo_categories: [amusement_park, theme_park, water_park]
+    overture_categories: [amusement_park, theme_park, water_park]
+    name_terms: [zabavni park, aqua park, akva park, luna park,
+      увеселителен парк, лунапарк, аквапарк, λούνα παρκ, υδάτινο πάρκο, parc de distracții, aquapark, lunapark, vidámpark]
+    national_codes:
+      BG:
+        scheme: KID
+        versions: {kid2008: ["93.21"], kid2025: ["93.21"]}
+      GR:
+        scheme: KAD
+        versions: {kad2008: ["93.21"], kad2025: ["93.21"]}
+      RO:
+        scheme: CAEN
+        versions: {rev2: ["9321"], rev3: ["9321"]}
+
+  play_centre:
+    label: Play centres, kids' party venues (igraonice, rođendaonice)
+    icp_class: private
+    nace: ["93.29"]
+    osm_tags: [leisure=indoor_play]
+    dataforseo_categories: [indoor_playground, childrens_amusement_center, childrens_party_service]
+    overture_categories: [indoor_playcenter, kids_recreation_and_party]
+    name_terms: [igraonica, rođendaonica, играоница, рођендаоница, igralnica, kids club, play centar,
+      детски център, детски клуб, детски парти център, παιδότοπος, loc de joacă, centru de joacă, játszóház]
+    notes: IG-first in RS and ME; planplus.rs is a free seed list.
+    national_codes:
+      BG:
+        scheme: KID
+        versions: {kid2008: ["93.29"], kid2025: ["93.29"]}
+      GR:
+        scheme: KAD
+        versions: {kad2008: ["93.29"], kad2025: ["93.29"]}
+      RO:
+        scheme: CAEN
+        versions: {rev2: ["9329"], rev3: ["9329"]}
+        notes: >-
+          45,096 active firms have 9329 authorised but only 6,592 as main CAEN (MF financials): filter on the main code plus employees > 0.
+
+  hotel:
+    label: Hotels and resorts (kids clubs, family animation)
+    icp_class: private
+    nace: ["55.10"]
+    osm_tags: [tourism=hotel]
+    dataforseo_categories: [hotel, resort_hotel]
+    overture_categories: [hotel, resort]
+    name_terms: [hotel, хотел, resort,
+      ξενοδοχείο, hotelul, szálloda]
+    notes: Coastal sites are often en/de/it/ru; the condition lexicon adds Kinderclub / mini club, NEG kamp/autokamp/OPG.
+    national_codes:
+      BG:
+        scheme: KID
+        versions: {kid2008: ["55.10"], kid2025: ["55.10"]}
+        notes: >-
+          'Семеен хотел' is an official National Tourist Register category, not a family signal.
+      GR:
+        scheme: KAD
+        versions: {kad2008: ["55.10"], kad2025: ["55.10"]}
+      RO:
+        scheme: CAEN
+        versions: {rev2: ["5510"], rev3: ["5510"]}
+
+  restaurant:
+    label: Restaurants (only with kids' programmes; 'dečji meni' is a NEG term)
+    icp_class: private
+    nace: ["56.10"]
+    osm_tags: [amenity=restaurant]
+    dataforseo_categories: [restaurant, family_restaurant]
+    overture_categories: [restaurant]
+    name_terms: [restoran, ресторан, ресторант, механа, εστιατόριο, ταβέρνα, restaurant, restaurantul, étterem]
+    national_codes:
+      BG:
+        scheme: KID
+        versions: {kid2008: ["56.10"], kid2025: ["56.11"]}
+      GR:
+        scheme: KAD
+        versions: {kad2008: ["56.10"], kad2025: ["56.11"]}
+        notes: >-
+          NACE 2.1 split 56.10 into 56.11 restaurants / 56.12 mobile food service.
+      RO:
+        scheme: CAEN
+        versions: {rev2: ["5610"], rev3: ["5611"]}
+
+  shopping_mall:
+    label: Shopping malls (tržni / trgovački centri)
+    icp_class: private
+    nace: ["68.20"]
+    nace_too_broad: true
+    osm_tags: [shop=mall]
+    dataforseo_categories: [shopping_mall, shopping_center]
+    overture_categories: [shopping_center]
+    name_terms: [TC, T.C., tržni centar, trgovački centar, shopping center, shopping centre, mall, ТЦ,
+      тржни центар, nakupovalni center,
+      мол, търговски център, εμπορικό κέντρο, centrul comercial, centru comercial, qendra tregtare, bevásárlóközpont]
+    notes: >-
+      NACE 68.20 is far too broad for discovery (all real-estate renting) - use the maps category
+      shopping_mall plus the name regex ('TC|tržni centar|ТЦ', here as name_terms); registers only
+      for IDs and size (RS APR, HR Sudreg).
+    national_codes:
+      BG:
+        scheme: KID
+        versions: {kid2008: ["68.20"], kid2025: ["68.20"]}
+      GR:
+        scheme: KAD
+        versions: {kad2008: ["68.20"], kad2025: ["68.20"]}
+      RO:
+        scheme: CAEN
+        versions: {rev2: ["6820"], rev3: ["6820"]}
+        notes: >-
+          6820 has 107,485 active firms: registers are for IDs/size only; mall SPV administrators are often group executives.
+
+  municipality:
+    label: Municipalities / local government
+    icp_class: public
+    nace: ["84.11"]
+    osm_tags: [amenity=townhall]
+    dataforseo_categories: [city_hall, local_government_office]
+    overture_categories: [town_hall]
+    name_terms: [opština, općina, општина, občina, komuna, bashkia, gradska uprava, градска управа,
+      община, кметство, δήμος, περιφέρεια, primăria, consiliul județean, comuna, municipiul, polgármesteri hivatal]
+    national_codes:
+      BG:
+        scheme: KID
+        versions: {kid2008: ["84.11"], kid2025: ["84.11"]}
+      GR:
+        scheme: KAD
+        versions: {kad2008: ["84.11"], kad2025: ["84.11"]}
+        notes: >-
+          332 Δήμοι; Diavgeia MUNICIPALITY category (336) carries signers.
+      RO:
+        scheme: CAEN
+        versions: {rev2: ["8411"], rev3: ["8411"]}
+        notes: >-
+          About 3,181 UAT (ANCPI dataset).
+
+  ngo_association:
+    label: NGOs and associations (udruge, udruženja)
+    icp_class: ngo_club
+    nace: ["94.99"]
+    osm_tags: [office=ngo, office=association]
+    dataforseo_categories: [non_profit_organization, association_or_organization, youth_organization]
+    overture_categories: [non_profit_organization, social_service_organizations]
+    name_terms: [udruga, udruženje, удружење, društvo, друштво, NVO, OJQ, združenje,
+      сдружение, фондация, σύλλογος, σωματείο, ΑΜΚΕ, asociația, fundația, organizația, egyesület, alapítvány, shoqata]
+    notes: >-
+      HR Registar udruga (daily open data; CILJEVI / CILJANE_SKUPINE text prescreen; area codes 6.x
+      culture, 9.x education, 12.x sport); RS APR /ngo. ~3% have websites: qualify on registry text + FB/IG.
+    national_codes:
+      BG:
+        scheme: KID
+        versions: {kid2008: ["94.99"], kid2025: ["94.99"]}
+      GR:
+        scheme: KAD
+        versions: {kad2008: ["94.99"], kad2025: ["94.99"]}
+        notes: >-
+          Σωματεία are not in GEMI (no free representative source); ΑΜΚΕ are.
+      RO:
+        scheme: CAEN
+        versions: {rev2: ["9499"], rev3: ["9499"]}
+        notes: >-
+          NGOs report a non-profit CAENO code in WEB_ONG (27,946 with 9499); the NGO register itself has no CAEN.
+
+  childrens_centre:
+    label: >-
+      Children's activity centres (RO Palatul / Clubul Copiilor, GR ΚΔΑΠ, BG ЦПЛР / ОДК, municipal
+      children's cultural centres)
+    icp_class: mixed
+    nace: ["85.51", "85.52", "88.91"]
+    name_terms: [Palatul Copiilor, Clubul Copiilor, ΚΔΑΠ, Κέντρο Δημιουργικής Απασχόλησης Παιδιών, ЦПЛР, ОДК,
+      общински детски комплекс, център за подкрепа за личностно развитие, dečji kulturni centar,
+      дечји културни центар, pallati i fëmijëve]
+    notes: >-
+      Registry-led: SIIIR 'Tip unitate' (RO), Diavgeia / EETAA voucher lists (GR ΚΔΑΠ), МОН register
+      (BG ЦПЛР / ОДК). No reliable Maps category: search with maps_search_terms from countries.yaml.
+      A ready-made high-precision ICP for kids conditions.
+    national_codes:
+      BG:
+        scheme: KID
+        versions: {kid2008: ["85.51", "85.52", "88.91"], kid2025: ["85.51", "85.52", "88.91"]}
+        notes: >-
+          ЦПЛР / ОДК are budget bodies in the МОН register (ri.mon.bg), not the Commercial Register.
+      GR:
+        scheme: KAD
+        versions: {kad2008: ["85.51", "85.52", "88.91"], kad2025: ["85.51", "85.52", "88.91"]}
+        notes: >-
+          ΚΔΑΠ are ΚΑΔ 88.91.x (licensed by Regions); municipal ΚΔΑΠ legal entities appear in Diavgeia.
+      RO:
+        scheme: CAEN
+        versions: {rev2: ["8551", "8552", "8891"], rev3: ["8551", "8552", "8891"]}
+        notes: >-
+          Palatul / Clubul Copiilor are SIIIR PJ units ('Tip unitate' Palatul copiilor 42 PJ, Clubul copiilor 48 PJ) with no CAEN.

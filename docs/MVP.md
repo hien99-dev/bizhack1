@@ -3,7 +3,7 @@
 Status on 2026-11-26:
 - The MVP runs end to end. The console creates a campaign, the worker runs it, and the leads appear in the console and in a CSV.
 - Two small live runs produced 12 real leads from 36 Google Maps places for $0.034 in total.
-- The full pilot (below) has **not been run yet**. It spends real money (about $0.3–1, hard cap $4), so it needs the owner's go-ahead. The exact commands are in [Run the pilot](#run-the-pilot-real-spend).
+- **The live pilot ran on 2026-11-26** on the deployed console (port 3000, Postgres mode): 50 leads for $0.26 in 11 minutes. Results and an independent quality audit are in [Live pilot results](#live-pilot-results-2026-11-26).
 
 ## What the MVP does
 
@@ -41,6 +41,62 @@ Contact tiers, from `docs/PLAN.md`:
 | B2 | Named decision-maker plus free-mail (flagged) |
 | C | Named decision-maker plus phone only |
 | D | Org-level contact only |
+
+## Live pilot results (2026-11-26)
+
+**Run.** Campaign "Pilot RS: igraonice + hoteli, Novi Sad + Beograd" (RS; play centres + hotels; Belgrade + Novi Sad; condition "runs events or activities for kids or families"; target 40; budget $4; 250 places per Maps run).
+- Created through the deployed console's wizard, then executed by `bizhack worker commands`.
+- Finished `done` in 11 minutes: 871 places discovered, 125 released, verdicts 51 yes / 39 no / 35 no signal, **50 leads** (49 tier D, 1 tier C).
+- **Spend $0.2632** (Maps $0.083, LLM qualification $0.105, Instagram $0.073, people $0.002).
+- The CSV is in `docs/pilot/` (gitignored: real business contact data).
+
+**Independent audit** (3 auditors + synthesis; raw report in `docs/pilot/`, gitignored).
+
+The RS pilot judges the condition very accurately: all 51 YES orgs really run kids/family activities, all 104 quotes are verbatim, and ICP precision is 90% strict / 98% lenient. It is also cheap, at $0.0066 per correct, correctly contactable lead. But it produced org-level leads only: 1 of 50 has a named person (2%, against at least 20% findable from public sources), 0 of 50 meet the product's own lead definition (named person + verified email), and hotels took 68% of the per-org spend while yielding 2.8%.
+
+| Metric | Value | Basis / notes |
+|---|---|---|
+| Precision overall, strict / lenient | **90.2%** (46/51) / **98.0%** (50/51) | 95% Wilson CI: strict 79-96%, lenient 90-99.7%. Strict counts the 4 ICP-adjacent orgs as wrong |
+| Precision, play_centre | **89.8%** (44/49) / **98.0%** (48/49) | 1 false positive (Agencija Deda Mrazovi, a mobile Santa agency). 4 adjacent: 2 escape rooms, 1 arcade, 1 restaurant |
+| Precision, hotel | **100%** (2/2) | CI 34-100%, too small to trust |
+| Condition met, ignoring ICP | 100% (51/51). 96.1% (49/51) on stored quotes alone | Moon kids and Laser Tag NS were quoted on facility text only (rule 4) |
+| Quote fidelity | 100% (104/104 verbatim) | 34/104 evidence URLs differ cosmetically from page.url_canonical |
+| Recency, tier A | 3.9% (2/51); should be at least 4/51 | Post date not used as a fallback (Bristol, Sole Mio). 5 YES rest on pages from 2017-2022 |
+| Recall, play_centre (released) | **94-96%**: 44/46 strict, 48/51 lenient | False-negative share of negatives 3/4 (75%). Company-level about 98-100%, since the Cosmo operator was caught via Cosmo KIDS |
+| Recall, play_centre (structural: no, dead or JS-only site) | **about 0%** | 12/15 parked smoke-campaign play centres are real kids venues. 59 of 100 kids-named unreleased candidates have no website |
+| False-negative rate, hotel | **0/67** decidable (at most 4.5%, 95% upper bound) | Plus 3 unmeasurable (2 Radisson 403s, Mercure on Accor corporate pages) and 25 rejected orgs whose IG was never read. Recall cannot be measured with 2 positives |
+| Discovery pool never released | 100-118 kids-looking play-centre candidates (avg priority 0.41; release cutoff 0.81) | 4 orgs already YES in smoke campaigns were never released (Pixel Blox 0.80, Arkadia NS 0.62, Cosmo Kids Big 0.59, Playroom 0.45) |
+| Contact accuracy (best contact = right org and location, deliverable) | **90%** (45/50), CI 79-96% | Phones 7/7, emails 38/43. 3 of the 5 wrong are rows S10 rejected (tier NULL) that S11 picked anyway (confirmed in DB) |
+| email_class correct | 93% (40/43) | Brand mailboxes defaulted to personal_work (door404@, igralistance@, concierge.bol@) |
+| Tier distribution | D 49 / C 1 | Correct under the current rules. Latent false A1 for Room Escape once SMTP verification exists |
+| Provenance source_url correct | 48% (24/50) | 26 contacts labelled org_published still cite the Maps URL |
+| Named person, actual | **2%** (1/50) | Room Escape Novi Sad, itself an ICP-adjacent escape room |
+| Named person, achievable | 6% full names on site; 10% with first names; **about 20%** with APR lookups on printed MB/DOO names; est. 50-60% with APR trade-name search | The last figure is unvalidated (register not queried) |
+| Leads meeting the product definition (named + verified email) | **0/50** | No Reoon key, so checks are MX-only |
+| Spend | **$0.2632** (6.6% of the $4 budget; target 40, got 50) | Discovery $0.083 (31%); qualify $0.105 (40%, incl. $0.034 escalations); IG $0.073 (28%); people $0.002 (1%) |
+| Cost per lead / per verdict-correct lead | $0.0053 / $0.0058 (45 strict) or $0.0054 (49 lenient) | |
+| **Cost per correct and correctly contactable lead** | **$0.0066** (40 strict) / $0.0060 (44 lenient) | $0.0067 if Bushido (Pančevo, outside the campaign area) is also excluded |
+| Cost per named lead | $0.26 (1 lead) | |
+| Cost per hotel lead vs per play-centre lead | $0.065 vs $0.0012 (about 52x) | Released-org attribution ($0.130 hotel of $0.191). About 96% of IG profile fetches were hotels |
+
+**Top fixes, ranked by impact per dollar:**
+
+1. **Build a Serbian decision-maker path that needs no LLM, in three parts.** Effort: M (2-4 days). Where: `crawl/site.py (must-fetch list)`…
+   Impact: Named persons go from 1/50 (2%) to about 10/50 (20%), validated on this sample: Hello Kids and Deda Mrazovi imprint/privacy names, Kids Co.
+2. **Make release yield-aware.** Effort: S-M (1-2 days). Where: `discovery/candidate.py (NEGATIVE_TYPES line 44, icp_fit, prior_priority)`…
+   Impact: The 40-lead target is met with about 45-50 releases instead of 125.
+3. **Fix contact selection.** Effort: S (under 1 day). Where: `leads/repo.py (contact load lines 38-40 filters only invalid/disposable)`…
+   Impact: Fixes 3 of the 5 wrong best contacts (Kezual, Kids Co., Igralište/Didakta): contact accuracy goes from 90% to 96%, and to about 100% with fix #6.
+4. **Rescue play centres with no, dead or JS-only websites.** Effort: M (2-3 days). Where: `discovery/repo.py (store org_text)`…
+   Impact: Structural recall for these play centres goes from about 0% to an estimated 60-80%; 12/15 parked smoke play centres are real kids venues.
+5. **Add an ICP-fit gate and an evidence-strength check to qualification.** Effort: S-M (1-2 days). Where: `prompts/qualify_v3.md`…
+   Impact: Core-ICP play-centre precision goes from 89.8% to about 100% on this sample.
+6. **Handle shared sites and chains.** Effort: M (2-3 days incl. migration). Where: `crawl/repo.py save_page (lines 112-113: ON CONFLICT (url_canonical, content_hash) ... org_id = excluded.org_id) + migration`…
+   Impact: 14 orgs in 4 shared-domain groups (about 11% of releases: cosmofun.rs x5, dominicstay.com x4, supernovaapartments.com x3, radissonhotels.com x2) get their text back.
+
+**Open product questions from the audit:**
+- Do escape rooms, arcades and restaurants with a kids' area that sell kids' birthday parties count as the play-centre ICP? Today they qualify; the audit tags them "ICP-adjacent".
+- Hotels cost about 52× more per lead than play centres ($0.065 vs $0.0012). Should they stay in this campaign?
 
 ## Run it locally
 

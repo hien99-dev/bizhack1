@@ -13,3 +13,4 @@ node_modules/
 docs/pilot/*.csv
 web/.screenshots/*.csv
 *.leads.csv
+docs/pilot/*.json
